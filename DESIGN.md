@@ -68,6 +68,11 @@ typography:
     fontFamily: 'Manrope, sans-serif'
     fontSize: '16px'
     fontWeight: 700
+  room-title:
+    fontFamily: 'Manrope, sans-serif'
+    fontSize: '1.25rem'
+    fontWeight: 700
+    letterSpacing: '-0.02em'
   body:
     fontFamily: 'DM Sans, sans-serif'
     fontSize: '14px'
@@ -172,6 +177,10 @@ Manrope sets headings; DM Sans (`--font`) sets body, controls, and labels. Both 
 | Body     | 14px DM Sans; paragraphs use 1.7 line height.                                                                |
 | Label    | 13px/500 field labels, 12px supporting text, and 10px/700 gold eyebrows with 2px tracking.                   |
 | Numbers  | Initiative chips use bold tabular numerals; HP uses 26px/700 tabular numerals and combat stats use 24px/600. |
+
+## Layout
+
+On wide screens the map and room panel sit side by side, and **Map only** collapses the panel without resetting the view. At `52rem` and below, the room panels and the map take turns filling the workspace. Campaign navigation, connection and presence, and character access stay in the wrapping header and toolbar.
 
 ## Elevation & Depth
 

@@ -84,6 +84,7 @@ it('successful snapshot polls do not claim the live channel is connected; member
   const status = container.querySelector('.connection')!;
   expect(status.textContent).toContain('Live channel reconnecting');
   expect(status.textContent).toContain('Snapshot synced');
+  expect(container.querySelector('.room-presence summary')!.textContent).toContain('Reconnecting');
   expect(container.querySelector('.room-presence')!.textContent).toContain(
     'Player · Online · reconnecting live channel · 2 tab(s)',
   );
@@ -102,9 +103,28 @@ it('separates snapshot failures from live health and reports offline without pre
   await act(async () => mocks.status('SUBSCRIBED'));
   expect(container.querySelector('.connection')!.textContent).toContain('Live channel connected');
   expect(container.querySelector('.connection')!.textContent).toContain('Snapshot sync failed');
+  expect(container.querySelector('.room-presence summary')!.textContent).toContain(
+    'View may be stale',
+  );
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
   await act(async () => window.dispatchEvent(new Event('offline')));
   expect(container.querySelector('.connection')!.textContent).toContain('Offline');
   expect(container.querySelector('[role="alert"]')!.textContent).toContain('unconfirmed');
   expect(container.querySelector('.room-presence')!.textContent).toContain('Unknown');
+});
+
+it('collapses panels for map focus and reopens them from the character shortcut', async () => {
+  await mount();
+  const panel = container.querySelector<HTMLElement>('#room-panels')!;
+  const toggle = container.querySelector<HTMLButtonElement>('[aria-controls="room-panels"]')!;
+  expect(panel.hidden).toBe(false);
+  await act(async () => toggle.click());
+  expect(panel.hidden).toBe(true);
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  const characters = [...container.querySelectorAll('button')].find(
+    (button) => button.textContent === 'My characters',
+  )!;
+  await act(async () => characters.click());
+  expect(panel.hidden).toBe(false);
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
 });
