@@ -136,8 +136,8 @@
       "kind": "button",
       "refersTo": "button-ghost",
       "description": "Quiet utility action on the room chrome.",
-      "html": "<div class=\"ds-ghost-panel\"><button class=\"ds-ghost\" type=\"button\">Journal</button></div>",
-      "css": ".ds-ghost-panel { display: inline-block; background: var(--panel, #1d2326); padding: 4px; } .ds-ghost { background: transparent; color: var(--text, #eef0eb); border: 1px solid transparent; border-radius: 7px; padding: 10px 13px; font: 14px var(--font, 'DM Sans', sans-serif); cursor: pointer; transition: background 0.15s; } .ds-ghost:hover:not(:disabled) { background: var(--control-hover, #333f44); } .ds-ghost:focus-visible { outline: 2px solid var(--focus, #a9d9f5); outline-offset: 3px; }"
+      "html": "<div class=\"ds-ghost-panel\"><a class=\"ds-ghost\" href=\"#journal\">Journal</a></div>",
+      "css": ".ds-ghost-panel { display: inline-block; background: var(--panel, #1d2326); padding: 4px; } .ds-ghost { display: inline-flex; background: transparent; color: var(--text, #eef0eb); border: 1px solid transparent; border-radius: 7px; padding: 10px 13px; font: 14px var(--font, 'DM Sans', sans-serif); text-decoration: none; transition: background 0.15s; } .ds-ghost:hover { background: var(--control-hover, #333f44); } .ds-ghost:focus-visible { outline: 2px solid var(--focus, #a9d9f5); outline-offset: 3px; }"
     },
     {
       "name": "Workspace Text Field",
@@ -160,8 +160,8 @@
       "kind": "chip",
       "refersTo": "initiative-score",
       "description": "Compact labeled score with bold tabular numerals.",
-      "html": "<span class=\"ds-initiative\">Initiative 17</span>",
-      "css": ".ds-initiative { display: inline-block; background: var(--card, #252d30); color: var(--text, #eef0eb); border: 1px solid var(--line, #384347); border-radius: 6px; padding: 4px 8px; font: 700 12px var(--font, 'DM Sans', sans-serif); font-variant-numeric: tabular-nums; }"
+      "html": "<span class=\"ds-initiative\"><small>Initiative</small> 17</span>",
+      "css": ".ds-initiative { display: inline-block; background: var(--card, #252d30); color: var(--selection-ink, #d0f0e4); border: 1px solid var(--line, #384347); border-radius: 6px; padding: 4px 8px; font: 700 14px var(--font, 'DM Sans', sans-serif); font-variant-numeric: tabular-nums; }"
     },
     {
       "name": "Scene Card",
