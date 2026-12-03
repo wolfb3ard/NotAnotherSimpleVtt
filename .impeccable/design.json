@@ -1,0 +1,198 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T12:44:53Z",
+  "title": "Design System: Not Another Simple Vtt",
+  "extensions": {
+    "colorMeta": {
+      "bg": {
+        "role": "neutral",
+        "displayName": "Charcoal Workspace",
+        "tonalRamp": [
+          "oklch(15% 0.006 225)",
+          "oklch(25% 0.012 225)",
+          "oklch(35% 0.016 225)",
+          "oklch(45% 0.018 225)",
+          "oklch(55% 0.018 225)",
+          "oklch(65% 0.016 225)",
+          "oklch(80% 0.012 225)",
+          "oklch(95% 0.006 225)"
+        ]
+      },
+      "sheet-panel": {
+        "role": "neutral",
+        "displayName": "Matte Paper",
+        "tonalRamp": [
+          "oklch(15% 0.008 83)",
+          "oklch(25% 0.014 83)",
+          "oklch(35% 0.021 83)",
+          "oklch(45% 0.026 83)",
+          "oklch(55% 0.028 83)",
+          "oklch(65% 0.027 83)",
+          "oklch(80% 0.023 83)",
+          "oklch(95% 0.016 83)"
+        ]
+      },
+      "action": {
+        "role": "primary",
+        "displayName": "Action Brass",
+        "tonalRamp": [
+          "oklch(15% 0.016 75)",
+          "oklch(25% 0.036 75)",
+          "oklch(35% 0.054 75)",
+          "oklch(45% 0.066 75)",
+          "oklch(55% 0.074 75)",
+          "oklch(65% 0.081 75)",
+          "oklch(80% 0.077 75)",
+          "oklch(95% 0.024 75)"
+        ]
+      },
+      "selection": {
+        "role": "secondary",
+        "displayName": "Selection Teal",
+        "tonalRamp": [
+          "oklch(15% 0.012 173)",
+          "oklch(25% 0.022 173)",
+          "oklch(35% 0.035 173)",
+          "oklch(45% 0.048 173)",
+          "oklch(55% 0.056 173)",
+          "oklch(65% 0.06 173)",
+          "oklch(80% 0.045 173)",
+          "oklch(95% 0.015 173)"
+        ]
+      },
+      "focus": {
+        "role": "tertiary",
+        "displayName": "Keyboard Focus Blue",
+        "tonalRamp": [
+          "oklch(15% 0.015 235)",
+          "oklch(25% 0.03 235)",
+          "oklch(35% 0.05 235)",
+          "oklch(45% 0.074 235)",
+          "oklch(55% 0.087 235)",
+          "oklch(65% 0.092 235)",
+          "oklch(80% 0.074 235)",
+          "oklch(95% 0.022 235)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Page Heading", "purpose": "Top-level page titles." },
+      "headline": {
+        "displayName": "Panel Heading",
+        "purpose": "Room panels and character identity."
+      },
+      "title": {
+        "displayName": "Section Heading",
+        "purpose": "Sections within panels and sheets."
+      },
+      "body": { "displayName": "Body", "purpose": "Text and standard controls." },
+      "label": { "displayName": "Field Label", "purpose": "Names for form controls." },
+      "eyebrow": { "displayName": "Gold Eyebrow", "purpose": "Short markers above panel headings." }
+    },
+    "shadows": [
+      {
+        "name": "popover",
+        "value": "0 5px 30px #0005",
+        "purpose": "Map help and canvas popovers."
+      },
+      {
+        "name": "token-actions",
+        "value": "0 16px 50px #0008",
+        "purpose": "Floating token quick actions."
+      },
+      {
+        "name": "sheet-window",
+        "value": "0 16px 64px #000b",
+        "purpose": "Separate the character window from the board."
+      }
+    ],
+    "motion": [
+      {
+        "name": "button-hover",
+        "value": "background 0.15s",
+        "purpose": "Button background changes; disabled for sheet and room tab buttons under reduced motion."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Brass for the primary action in the current context.",
+      "html": "<button class=\"ds-primary\" type=\"button\">Show to players</button>",
+      "css": ".ds-primary { background: var(--action, #e1be8c); color: var(--action-ink, #272017); border: 1px solid var(--action, #e1be8c); border-radius: 7px; padding: 10px 13px; font: 700 14px var(--font, 'DM Sans', sans-serif); cursor: pointer; transition: background 0.15s; } .ds-primary:hover:not(:disabled) { background: var(--action-hover, #f0cea0); } .ds-primary:focus-visible { outline: 2px solid var(--focus, #a9d9f5); outline-offset: 3px; } .ds-primary:disabled { opacity: 0.45; cursor: not-allowed; }"
+    },
+    {
+      "name": "Neutral Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "A visible control stroke for secondary actions.",
+      "html": "<button class=\"ds-button\" type=\"button\">Return to live scene</button>",
+      "css": ".ds-button { background: var(--control, #273034); color: var(--text, #eef0eb); border: 1px solid var(--control-line, #768488); border-radius: 7px; padding: 10px 13px; font: 14px var(--font, 'DM Sans', sans-serif); cursor: pointer; transition: background 0.15s; } .ds-button:hover:not(:disabled) { background: var(--control-hover, #333f44); } .ds-button:focus-visible { outline: 2px solid var(--focus, #a9d9f5); outline-offset: 3px; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Quiet utility action on the room chrome.",
+      "html": "<div class=\"ds-ghost-panel\"><button class=\"ds-ghost\" type=\"button\">Journal</button></div>",
+      "css": ".ds-ghost-panel { display: inline-block; background: var(--panel, #1d2326); padding: 4px; } .ds-ghost { background: transparent; color: var(--text, #eef0eb); border: 1px solid transparent; border-radius: 7px; padding: 10px 13px; font: 14px var(--font, 'DM Sans', sans-serif); cursor: pointer; transition: background 0.15s; } .ds-ghost:hover:not(:disabled) { background: var(--control-hover, #333f44); } .ds-ghost:focus-visible { outline: 2px solid var(--focus, #a9d9f5); outline-offset: 3px; }"
+    },
+    {
+      "name": "Workspace Text Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Recessed field with a visible stroke and separate keyboard outline.",
+      "html": "<label class=\"ds-field\">Encounter group name<input type=\"text\" /></label>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 8px; padding: 8px; background: var(--panel, #1d2326); color: var(--label, #c9d0cb); font: 500 13px var(--font, 'DM Sans', sans-serif); } .ds-field input { background: var(--input, #191f22); color: var(--text, #eef0eb); border: 1px solid var(--control-line, #768488); border-radius: 6px; padding: 11px 12px; font: inherit; } .ds-field input:focus-visible { outline: 2px solid var(--focus, #a9d9f5); outline-offset: 3px; }"
+    },
+    {
+      "name": "Selected Sheet Tab",
+      "kind": "nav",
+      "refersTo": "sheet-tab-selected",
+      "description": "Sheet-scoped teal with a distinct stroke and bold text.",
+      "html": "<div class=\"ds-sheet-tabs\" role=\"tablist\" aria-label=\"Character sheet\"><button type=\"button\" role=\"tab\" aria-selected=\"true\">Actions</button><button type=\"button\" role=\"tab\" aria-selected=\"false\">Inventory</button></div>",
+      "css": ".ds-sheet-tabs { display: flex; gap: 6px; padding: 10px; background: #f6f0e4; border-bottom: 1px solid #c9bca6; } .ds-sheet-tabs button { background: transparent; color: #2a261f; border: 1px solid transparent; border-radius: 7px; padding: 10px 13px; font: 14px var(--font, 'DM Sans', sans-serif); cursor: pointer; transition: background 0.15s; } .ds-sheet-tabs button:hover:not([aria-selected='true']) { background: #e7dbc8; } .ds-sheet-tabs button[aria-selected='true'] { background: #d5e7de; color: #233f36; border-color: #51786a; font-weight: 700; } .ds-sheet-tabs button:focus-visible { outline: 2px solid #17577c; outline-offset: 3px; } @media (prefers-reduced-motion: reduce) { .ds-sheet-tabs button { transition: none; } }"
+    },
+    {
+      "name": "Initiative Score",
+      "kind": "chip",
+      "refersTo": "initiative-score",
+      "description": "Compact labeled score with bold tabular numerals.",
+      "html": "<span class=\"ds-initiative\">Initiative 17</span>",
+      "css": ".ds-initiative { display: inline-block; background: var(--card, #252d30); color: var(--text, #eef0eb); border: 1px solid var(--line, #384347); border-radius: 6px; padding: 4px 8px; font: 700 12px var(--font, 'DM Sans', sans-serif); font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Scene Card",
+      "kind": "card",
+      "refersTo": "scene-card",
+      "description": "A neutral bordered row with an explicit scene state.",
+      "html": "<article class=\"ds-scene\"><div><strong>Forest crossing</strong><small>800 × 520 · ft</small></div><button type=\"button\" disabled>Live</button></article>",
+      "css": ".ds-scene { display: flex; align-items: center; justify-content: space-between; padding: 14px; background: var(--panel, #1d2326); color: var(--text, #eef0eb); border: 1px solid var(--line, #384347); border-radius: 8px; font: 14px var(--font, 'DM Sans', sans-serif); } .ds-scene > div { display: flex; flex-direction: column; gap: 6px; } .ds-scene small { color: var(--muted, #b5c0bb); font-size: 11px; } .ds-scene button { background: var(--control, #273034); color: inherit; border: 1px solid var(--control-line, #768488); border-radius: 7px; padding: 10px 13px; font: inherit; opacity: 0.45; cursor: not-allowed; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Charcoal tabletop, matte paper sheet",
+    "overview": "The board carries the world. The charcoal workspace keeps controls legible around it, while the character window reads as one warm surface from the name through the save controls.",
+    "keyCharacteristics": [
+      "Charcoal workspace with tonal separation and fine dividers.",
+      "One continuous warm sheet with inset fields and sections.",
+      "Brass actions, teal selection, and a separate blue keyboard outline."
+    ],
+    "rules": [
+      {
+        "name": "The State Color Rule",
+        "body": "Use brass for the primary action, teal for selection and turn state, and blue for keyboard focus. Pair meaningful state with text such as “Your turn,” “Current turn,” “Live,” or “Private preparation.”",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do reuse semantic custom properties so controls pick up the workspace or sheet palette.",
+      "Do keep the paper visible through the title, body, and save bar."
+    ],
+    "donts": [
+      "Don't rely on color alone to tell players whose turn it is or GMs which scene is live."
+    ]
+  }
+}
