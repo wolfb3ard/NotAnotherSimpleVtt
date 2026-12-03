@@ -19,18 +19,18 @@ description: Look up, implement, or review D&D 5.5e (2024 rules, SRD 5.2.1) mech
 
 ## Page index
 
-| Topic | SRD 5.2.1 PDF pages |
-| --- | --- |
-| Core rules: abilities, D20 Tests, proficiency, actions, exploration, combat, damage and healing | 5–18 |
-| Character creation, advancement, and multiclassing | 19–27 |
-| Classes, subclasses, and class spell lists | 28–82 |
-| Backgrounds, species, and feats | 83–88 |
-| Equipment, weapon mastery, armor, tools, and mundane crafting | 89–103 |
-| Spellcasting and spell descriptions | 104–175 |
-| Rules Glossary: defined actions, conditions, Concentration, rests, and other terms | 176–191 |
-| Gameplay Toolbox: travel, hazards, traps, and combat encounters | 192–203 |
-| Magic item rules and descriptions | 204–253 |
-| Stat block rules, monsters, and animals | 254–364 |
+| Topic                                                                                           | SRD 5.2.1 PDF pages |
+| ----------------------------------------------------------------------------------------------- | ------------------- |
+| Core rules: abilities, D20 Tests, proficiency, actions, exploration, combat, damage and healing | 5–18                |
+| Character creation, advancement, and multiclassing                                              | 19–27               |
+| Classes, subclasses, and class spell lists                                                      | 28–82               |
+| Backgrounds, species, and feats                                                                 | 83–88               |
+| Equipment, weapon mastery, armor, tools, and mundane crafting                                   | 89–103              |
+| Spellcasting and spell descriptions                                                             | 104–175             |
+| Rules Glossary: defined actions, conditions, Concentration, rests, and other terms              | 176–191             |
+| Gameplay Toolbox: travel, hazards, traps, and combat encounters                                 | 192–203             |
+| Magic item rules and descriptions                                                               | 204–253             |
+| Stat block rules, monsters, and animals                                                         | 254–364             |
 
 ## Apply it in the app
 
