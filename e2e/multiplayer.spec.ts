@@ -853,7 +853,7 @@ test('GM and eight players share a persistent scene, sheets, fog, and permission
       .not.toBe(beforeFollow);
     const extraTab = await player.page.context().newPage();
     await extraTab.goto(`/games/${gameId}`);
-    await gm.page.getByText(/^Who is online/).click();
+    await gm.page.locator('.room-presence > summary').click();
     await expect(gm.page.locator('.room-presence')).toContainText('2 tab(s)', { timeout: 10000 });
     await extraTab.close();
     await player.page.context().setOffline(true);
