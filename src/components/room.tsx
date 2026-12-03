@@ -45,6 +45,12 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
   const prepare = useRef<string | undefined>(undefined);
   const [bringParty, setBringParty] = useState(false);
   const [tab, setTab] = useState<Tab>('party');
+  const [panelsOpen, setPanelsOpen] = useState(true);
+  const mapRegion = useRef<HTMLDivElement>(null);
+  function openPanel(next: Tab) {
+    setTab(next);
+    setPanelsOpen(true);
+  }
   const [layout, setLayout] = useState<WindowLayout>({ detached: false });
   const [loaded, setLoaded] = useState(false);
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');
@@ -438,122 +444,151 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
       </main>
     );
   return (
-    <main className="room">
+    <main className="room" data-panels-open={panelsOpen}>
       <header className="room-header">
-        <Link href="/" className="brand" title="Back to games">
-          ◈ Not Another Simple Vtt
-        </Link>
-        <span className="header-divider" />
-        <div>
-          <strong>{snapshot.game.name}</strong>
+        <div className="room-heading">
+          <h1>{snapshot.game.name}</h1>
           <span className="small muted">
-            {gm ? 'Game Master' : 'Player'} · {snapshot.members.length} adventurers
+            {gm ? 'Game Master' : 'Player'}
+            {scene && ` · ${snapshot.preparedSceneId ? 'Preparing ' : ''}${scene.name}`}
           </span>
         </div>
-        <span className={`connection ${live && attention.online ? 'connected' : ''}`} role="status">
-          {attention.online
-            ? live
-              ? 'Live channel connected'
-              : 'Live channel reconnecting'
-            : 'Offline'}
-          {' · '}
-          {sync}
-          <span aria-live="off">
-            {' · '}
-            {Math.max(0, Math.floor((attention.now - syncedAt) / 1000))}s ago
-          </span>
-        </span>
-        <Link className="button ghost" href={`/games/${snapshot.game.id}/journal`} prefetch={false}>
-          Journal
-        </Link>
-        <Link className="button ghost" href="/">
-          Leave table ↗
-        </Link>
+        <details className="room-presence">
+          <summary>
+            <span role="status">
+              {!attention.online
+                ? 'Offline'
+                : sync === 'Snapshot sync failed'
+                  ? 'View may be stale'
+                  : live
+                    ? 'Connected'
+                    : 'Reconnecting'}
+            </span>
+            {' · Presence'}
+          </summary>
+          <div className="room-presence-popover">
+            <p className="connection">
+              <span data-connected={live && attention.online}>
+                {attention.online
+                  ? live
+                    ? 'Live channel connected'
+                    : 'Live channel reconnecting'
+                  : 'Offline'}
+              </span>
+              {' · '}
+              {sync}
+              {' · '}
+              {Math.max(0, Math.floor((attention.now - syncedAt) / 1000))}s ago
+            </p>
+            <h2>Who is online {attention.fresh ? `(${attention.members.length})` : '(unknown)'}</h2>
+            <p className="small muted">Presence shows open tabs and can lag behind disconnects.</p>
+            <ul>
+              {snapshot.members.map((m) => {
+                const presence = attention.members.find((p) => p.user_id === m.user_id);
+                return (
+                  <li key={m.user_id}>
+                    {m.display_name} ·{' '}
+                    {!attention.fresh
+                      ? 'Unknown — presence unavailable'
+                      : !presence
+                        ? 'Offline'
+                        : `${presence.live ? 'Online · live' : 'Online · reconnecting live channel'} · ${presence.tabs} tab(s)`}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </details>
+        <nav className="room-links" aria-label="Campaign navigation">
+          <Link
+            className="button ghost"
+            href={`/games/${snapshot.game.id}/journal`}
+            prefetch={false}
+          >
+            Journal
+          </Link>
+          <Link className="button ghost" href="/">
+            Leave table
+          </Link>
+        </nav>
       </header>
-      <RoomShortcuts
-        showAudience={false}
-        actors={snapshot.actors}
-        userId={snapshot.userId}
-        gm={gm}
-        visibility={visibility}
-        onVisibilityChange={setVisibility}
-        onParty={() => setTab('party')}
-        onOpen={(id) => {
-          openSheet(id);
-        }}
-      />
+      <div className="room-tools">
+        <RoomShortcuts
+          showAudience={false}
+          actors={snapshot.actors}
+          userId={snapshot.userId}
+          gm={gm}
+          visibility={visibility}
+          onVisibilityChange={setVisibility}
+          onParty={() => openPanel('party')}
+          onOpen={(id) => {
+            openSheet(id);
+          }}
+        />
+        <button
+          aria-controls="room-panels"
+          aria-expanded={panelsOpen}
+          onClick={() => setPanelsOpen(!panelsOpen)}
+        >
+          {panelsOpen ? 'Map only' : 'Show room panels'}
+        </button>
+      </div>
       <EncounterTurnCue snapshot={snapshot} />
-      <details className="room-presence">
-        <summary>
-          Who is online {attention.fresh ? `(${attention.members.length})` : '(unknown)'}
-        </summary>
-        <p>
-          Presence uses heartbeats, not activity. Tabs expire after 12 seconds; suspended tabs may
-          appear offline. Live-channel state is separate from snapshot polling.
-        </p>
-        <ul>
-          {snapshot.members.map((m) => {
-            const presence = attention.members.find((p) => p.user_id === m.user_id);
-            return (
-              <li key={m.user_id}>
-                {m.display_name} ·{' '}
-                {!attention.fresh
-                  ? 'Unknown — presence unavailable'
-                  : !presence
-                    ? 'Offline'
-                    : `${presence.live ? 'Online · live' : 'Online · reconnecting live channel'} · ${presence.tabs} tab(s)`}
-              </li>
-            );
-          })}
-        </ul>
-      </details>
       {!attention.online && (
-        <p role="alert">
+        <p className="room-offline" role="alert">
           Offline. New changes cannot be confirmed. Do not repeat unconfirmed writes with new
           inputs; reconnect and check their state.
         </p>
       )}
       <div className="room-body">
-        <Tabletop
-          key={scene?.id ?? 'empty'}
-          snapshot={snapshot}
-          edits={tabletopEdits}
-          run={run}
-          attention={snapshot.preparedSceneId ? undefined : attention}
-          focusTokenRef={focusToken}
-          openTokenSheet={(actorId) => {
-            if (
-              snapshot.actors.some((a) => a.id === actorId) &&
-              leaveQuickActions() &&
-              openSheet(actorId)
-            )
-              setQuickActions(undefined);
-          }}
-          openQuickActions={(tokenId, anchor) => {
-            if (quickActions?.tokenId !== tokenId && !leaveQuickActions()) return false;
-            const target = snapshot.tokens.find((t) => t.id === tokenId);
-            if (
-              gm &&
-              quickActions?.tokenId !== tokenId &&
-              monsterId(
-                snapshot.actors.find((a) => a.id === target?.actor_id)?.sheet ?? emptySheet(),
+        <div
+          className="room-map"
+          ref={mapRegion}
+          tabIndex={-1}
+          aria-label="Map workspace"
+          role="region"
+        >
+          <Tabletop
+            key={scene?.id ?? 'empty'}
+            snapshot={snapshot}
+            edits={tabletopEdits}
+            run={run}
+            attention={snapshot.preparedSceneId ? undefined : attention}
+            focusTokenRef={focusToken}
+            openTokenSheet={(actorId) => {
+              if (
+                snapshot.actors.some((a) => a.id === actorId) &&
+                leaveQuickActions() &&
+                openSheet(actorId)
               )
-            )
-              setVisibility('private');
-            setQuickActions({ tokenId, anchor });
-            return true;
-          }}
-          closeQuickActions={closeQuickActions}
-          onPreviewChange={(preview) => {
-            if (preview) {
-              if (!leaveQuickActions()) return false;
-              setQuickActions(undefined);
-              setQuickBusy(false);
-            }
-            setMapPreview({ sceneId: scene?.id ?? '', enabled: preview });
-            return true;
-          }}
-        />
+                setQuickActions(undefined);
+            }}
+            openQuickActions={(tokenId, anchor) => {
+              if (quickActions?.tokenId !== tokenId && !leaveQuickActions()) return false;
+              const target = snapshot.tokens.find((t) => t.id === tokenId);
+              if (
+                gm &&
+                quickActions?.tokenId !== tokenId &&
+                monsterId(
+                  snapshot.actors.find((a) => a.id === target?.actor_id)?.sheet ?? emptySheet(),
+                )
+              )
+                setVisibility('private');
+              setQuickActions({ tokenId, anchor });
+              return true;
+            }}
+            closeQuickActions={closeQuickActions}
+            onPreviewChange={(preview) => {
+              if (preview) {
+                if (!leaveQuickActions()) return false;
+                setQuickActions(undefined);
+                setQuickBusy(false);
+              }
+              setMapPreview({ sceneId: scene?.id ?? '', enabled: preview });
+              return true;
+            }}
+          />
+        </div>
         {quickToken && quickActions && (
           <TokenQuickActions
             key={quickToken.id}
@@ -575,7 +610,7 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
               setExpression(expression);
               setRollType(rollType);
               setModifier('0');
-              setTab('dice');
+              openPanel('dice');
             }}
             onClose={closeQuickActions}
             onSheet={() => {
@@ -606,7 +641,7 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
             }
           />
         )}
-        <aside className="sidebar">
+        <aside id="room-panels" className="sidebar" hidden={!panelsOpen}>
           <nav className="tabs" aria-label="Room panels">
             {(
               [
@@ -622,7 +657,7 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
                 key={t}
                 aria-current={tab === t ? 'page' : undefined}
                 className={tab === t ? 'active' : ''}
-                onClick={() => setTab(t)}
+                onClick={() => openPanel(t)}
               >
                 {t === 'settings'
                   ? 'Settings'
@@ -662,7 +697,13 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
                 onFocusToken={
                   mapPreview.enabled && mapPreview.sceneId === scene?.id
                     ? undefined
-                    : (id) => focusToken.current?.(id)
+                    : (id) => {
+                        focusToken.current?.(id);
+                        if (window.matchMedia('(max-width: 52rem)').matches) {
+                          setPanelsOpen(false);
+                          requestAnimationFrame(() => mapRegion.current?.focus());
+                        }
+                      }
                 }
                 onSheet={(id) => {
                   openSheet(id);
@@ -819,7 +860,7 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
                 detached={diceDetached}
                 onDock={() => {
                   setDiceDetached(false);
-                  setTab('dice');
+                  openPanel('dice');
                 }}
               >
                 <div className="stack">
@@ -1338,7 +1379,6 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
               </div>
             )}
           </div>
-          <footer className="sidebar-footer">YOUR WORLD. YOUR RULES.</footer>
         </aside>
       </div>
       {actor && (
