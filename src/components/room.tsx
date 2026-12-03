@@ -1045,7 +1045,6 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
             )}
             {tab === 'scenes' && gm && (
               <div className="stack">
-                <span className="eyebrow">SET THE STAGE</span>
                 <h2>Your scenes</h2>
                 <p>
                   {snapshot.preparedSceneId
@@ -1093,6 +1092,7 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
                           : 'Prepare'}
                     </button>
                     <button
+                      className={s.id === snapshot.preparedSceneId ? 'primary' : undefined}
                       disabled={s.id === snapshot.game.active_scene_id}
                       onClick={() =>
                         run('scene_publish', {

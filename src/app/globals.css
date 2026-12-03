@@ -1,13 +1,32 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
 
 :root {
-  --bg: #101619;
-  --panel: #171e22;
-  --card: #1c252a;
-  --line: #2c373c;
-  --text: #e9ede8;
-  --muted: #95a29f;
+  --bg: #15191b;
+  --panel: #1d2326;
+  --card: #252d30;
+  --line: #384347;
+  --control: #273034;
+  --control-hover: #333f44;
+  --control-line: #768488;
+  --input: #191f22;
+  --text: #eef0eb;
+  --muted: #b5c0bb;
+  --label: #c9d0cb;
   --gold: #ddc19a;
+  --action: #e1be8c;
+  --action-ink: #272017;
+  --action-hover: #f0cea0;
+  --focus: #a9d9f5;
+  --selection: #28413c;
+  --selection-line: #85b6a7;
+  --selection-ink: #d0f0e4;
+  --success: #a6d6ba;
+  --warning: #f1ce95;
+  --warning-surface: #3a3024;
+  --warning-line: #98754a;
+  --error: #ffdcd5;
+  --error-surface: #47302f;
+  --error-line: #b77a72;
   --green: #8fb3a2;
   --font: 'DM Sans', sans-serif;
   color-scheme: dark;
@@ -28,6 +47,10 @@ body {
   font-family: var(--font);
   font-size: 14px;
 }
+::selection {
+  background: var(--selection);
+  color: var(--selection-ink);
+}
 a {
   color: inherit;
   text-decoration: none;
@@ -40,8 +63,8 @@ textarea {
 }
 button,
 .button {
-  border: 1px solid var(--line);
-  background: #243036;
+  border: 1px solid var(--control-line);
+  background: var(--control);
   color: var(--text);
   border-radius: 7px;
   padding: 10px 13px;
@@ -52,9 +75,9 @@ button,
   gap: 6px;
   transition: background 0.15s;
 }
-button:hover,
+button:hover:not(:disabled),
 .button:hover {
-  background: #324149;
+  background: var(--control-hover);
 }
 button:disabled {
   opacity: 0.45;
@@ -64,36 +87,39 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 select:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid var(--gold);
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
 .primary {
-  background: var(--gold);
-  border-color: var(--gold);
-  color: #24241f;
+  background: var(--action);
+  border-color: var(--action);
+  color: var(--action-ink);
   font-weight: 700;
 }
-.primary:hover {
-  background: #efd4af;
+button.primary:hover:not(:disabled),
+.button.primary:hover {
+  background: var(--action-hover);
 }
 .ghost {
   background: transparent;
   border-color: transparent;
 }
 .active {
-  background: #3d4139 !important;
-  color: #efd6b3 !important;
-  border-color: #6f6857 !important;
+  background: var(--selection) !important;
+  color: var(--selection-ink) !important;
+  border-color: var(--selection-line) !important;
 }
 input,
 select,
 textarea {
   width: 100%;
   min-width: 0;
-  background: #11191d;
-  border: 1px solid var(--line);
+  background: var(--input);
+  border: 1px solid var(--control-line);
   color: var(--text);
+  caret-color: var(--focus);
   padding: 11px 12px;
   border-radius: 6px;
 }
@@ -112,9 +138,9 @@ label {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
-  color: #c3ccc6;
+  color: var(--label);
 }
 h1,
 h2,
@@ -215,8 +241,9 @@ code {
   font-weight: 500;
 }
 .notice {
-  background: #3b3325;
-  border: 1px solid #756548;
+  background: var(--warning-surface);
+  border: 1px solid var(--warning-line);
+  color: var(--warning);
   padding: 15px;
   border-radius: 7px;
   font-size: 13px;
@@ -224,6 +251,11 @@ code {
 }
 .notice button {
   margin-top: 8px;
+}
+.notice[role='alert'] {
+  background: var(--error-surface);
+  border-color: var(--error-line);
+  color: var(--error);
 }
 .empty {
   text-align: center;
@@ -369,7 +401,7 @@ code {
   align-items: center;
   gap: 24px;
   padding: 0 28px;
-  background: #151c20;
+  background: var(--panel);
 }
 .room-header .brand {
   font-size: 15px;
@@ -386,12 +418,11 @@ code {
 }
 .connection {
   margin-left: auto;
-  color: #d5a479;
-  font-size: 11px;
-  letter-spacing: 0.3px;
+  color: var(--warning);
+  font-size: 13px;
 }
 .connection.connected {
-  color: #8bbb9f;
+  color: var(--success);
 }
 .room-shortcuts {
   display: flex;
@@ -437,7 +468,9 @@ code {
   background: var(--panel);
 }
 .encounter-turn.is-your-turn {
-  border-left: 5px solid #c7b87d;
+  background: var(--selection);
+  color: var(--selection-ink);
+  border-bottom-color: var(--selection-line);
 }
 .encounter-order {
   list-style: none;
@@ -455,7 +488,9 @@ code {
   border-radius: 8px;
 }
 .encounter-order li.is-current-turn {
-  border-left: 4px solid #c7b87d;
+  background: var(--selection);
+  border-color: var(--selection-line);
+  color: var(--selection-ink);
 }
 .encounter-entry {
   display: grid;
@@ -476,8 +511,9 @@ code {
   border: 1px solid var(--line);
 }
 .encounter-entry button[aria-pressed='true'] {
-  border-color: var(--gold);
-  color: var(--gold);
+  border-color: var(--selection-line);
+  color: var(--selection-ink);
+  background: var(--selection);
 }
 button.encounter-focus {
   border: 0;
@@ -527,10 +563,6 @@ button.encounter-focus {
   background: transparent;
   font-size: 12px;
   padding: 10px 8px;
-}
-.tabs button.active {
-  background: #28332e !important;
-  border-color: #405045 !important;
 }
 .panel {
   padding: 25px 22px;
@@ -672,9 +704,9 @@ button.encounter-focus {
   border-end-start-radius: 0;
 }
 .dice-types .dice-selected {
-  background: var(--gold);
-  border-color: var(--gold);
-  color: #192227;
+  background: var(--selection);
+  border-color: var(--selection-line);
+  color: var(--selection-ink);
   font-weight: 700;
 }
 .dice-count {
@@ -752,6 +784,12 @@ button.encounter-focus {
   color: var(--muted);
   font-size: 11px;
 }
+.scene-card button:disabled {
+  opacity: 1;
+  color: var(--muted);
+  background: transparent;
+  border-color: var(--line);
+}
 .member {
   padding: 8px 0;
 }
@@ -760,7 +798,8 @@ button.encounter-focus {
   gap: 8px;
   align-items: center;
   justify-content: space-between;
-  background: #4e2c29;
+  background: var(--error-surface);
+  color: var(--error);
   padding: 12px;
   font-size: 12px;
   line-height: 1.6;
@@ -874,7 +913,6 @@ summary {
   border: 2px solid #9ce9b2;
 }
 .canvas-tools {
-  --map-control-background: #1b2528eb;
   display: flex;
   gap: 8px 16px;
   flex-wrap: wrap;
@@ -895,9 +933,9 @@ summary {
   font-size: 12px;
   line-height: 1.25;
   padding: 8px 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   border-radius: 7px;
-  background: var(--map-control-background, #1b2528eb);
+  background: var(--panel);
 }
 .canvas-tool-group > select {
   width: auto;
@@ -905,11 +943,13 @@ summary {
 }
 .canvas-tool-group > button:hover:not(:disabled),
 .canvas-tool-group > details > summary:hover {
-  background: #324149;
+  background: var(--control-hover);
 }
 .canvas-tool-group > button[aria-pressed='true'] {
-  border-color: var(--gold);
-  color: var(--gold);
+  border-color: var(--selection-line);
+  background: var(--selection);
+  color: var(--selection-ink);
+  font-weight: 700;
 }
 .map-snap {
   flex-direction: row;
@@ -931,7 +971,7 @@ summary {
   margin: 0;
 }
 .map-help summary:focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
 .map-help-content {
@@ -1107,11 +1147,16 @@ summary {
 .canvas-hint {
   position: absolute;
   bottom: 18px;
-  left: 20px;
-  right: 20px;
+  left: 50%;
+  translate: -50%;
+  width: max-content;
+  max-width: calc(100% - 40px);
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--panel);
   text-align: center;
-  font-size: 10px;
-  color: #8c9f96;
+  font-size: 12px;
+  color: var(--muted);
   pointer-events: none;
 }
 .canvas-bottom {
@@ -1126,7 +1171,7 @@ summary {
 }
 .canvas-bottom > * {
   pointer-events: auto;
-  background: #192326e8;
+  background: var(--panel);
   border: 1px solid var(--line);
   padding: 6px;
   border-radius: 7px;
@@ -1146,8 +1191,8 @@ summary {
   margin: 0;
 }
 .scene-label {
-  color: #c9ccb8;
-  font-size: 11px;
+  color: var(--text);
+  font-size: 13px;
   padding: 13px !important;
 }
 .canvas-popover {
@@ -1208,6 +1253,32 @@ summary {
 }
 
 /* Non-modal sheets leave the tabletop usable; dice remain above the window. */
+.sheet-window:not(.roll-window) {
+  --panel: #f6f0e4;
+  --card: #ebe2d2;
+  --line: #c9bca6;
+  --control: #eee6d8;
+  --control-hover: #e7dbc8;
+  --control-line: #827663;
+  --input: #fffaf1;
+  --text: #2a261f;
+  --muted: #635848;
+  --label: #514737;
+  --gold: #745025;
+  --action: #bc9057;
+  --action-hover: #cea366;
+  --focus: #17577c;
+  --selection: #d5e7de;
+  --selection-line: #51786a;
+  --selection-ink: #233f36;
+  --warning: #584122;
+  --warning-surface: #f2e4c9;
+  --warning-line: #8b6e47;
+  --error: #6d302c;
+  --error-surface: #f4dfd9;
+  --error-line: #9a5d56;
+  color-scheme: light;
+}
 .sheet-window {
   position: fixed;
   z-index: 46;
@@ -1220,7 +1291,8 @@ summary {
   display: flex;
   flex-direction: column;
   background: var(--panel);
-  border: 1px solid #74684f;
+  color: var(--text);
+  border: 1px solid var(--control-line);
   border-radius: 12px;
   box-shadow: 0 16px 64px #000b;
   overflow: hidden;
@@ -1253,7 +1325,7 @@ summary {
   user-select: none;
 }
 .sheet-window-handle:focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 .window-resize {
@@ -1265,7 +1337,7 @@ summary {
   color: var(--text);
 }
 .window-resize:focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
 .tabs button[aria-current] {
@@ -1277,6 +1349,7 @@ summary {
   flex: 1;
   padding: 18px;
   min-height: 0;
+  scroll-padding: 18px;
 }
 .sheet-save-bar {
   position: sticky;
@@ -1320,18 +1393,13 @@ summary {
   border-radius: 8px;
 }
 .dnd-sheet {
-  background: #f3eddf;
-  color: #302d25;
-  padding: 18px;
-  border-radius: 8px;
-  color-scheme: light;
+  padding-block: 12px;
 }
 .dnd-sheet input,
 .dnd-sheet select,
 .dnd-sheet textarea {
-  background: #fffaf0;
-  border: 1px solid #b7aa90;
-  color: #302d25;
+  background: var(--input);
+  color: var(--text);
   border-radius: 4px;
   padding: 7px 8px;
 }
@@ -1339,39 +1407,25 @@ summary {
 .dnd-sheet select:disabled,
 .dnd-sheet textarea:disabled {
   opacity: 1;
-  background: #e7ddc8;
-  color: #504a3e;
-}
-.dnd-sheet label {
-  color: #514c40;
-  font-size: 13px;
-  font-weight: 600;
+  background: var(--card);
+  color: var(--muted);
 }
 .dnd-sheet h3 {
-  font-family: Georgia, serif;
   font-size: 15px;
-  letter-spacing: 0.2px;
   padding-bottom: 10px;
-  border-bottom: 1px solid #d8ceba;
+  border-bottom: 1px solid var(--line);
   margin-bottom: 12px;
-}
-.dnd-sheet .muted {
-  color: #645d4f;
-}
-.dnd-sheet .notice {
-  color: #302d25;
-  background: #dfd3ba;
 }
 .dnd-sheet summary {
   font-size: 12px;
-  color: #514c40;
+  color: var(--label);
   padding: 9px 0;
 }
 .dnd-identity {
   display: flex;
   align-items: center;
   gap: 16px;
-  border-bottom: 1px solid #d8ceba;
+  border-bottom: 1px solid var(--line);
   padding-bottom: 16px;
 }
 .dnd-identity-main {
@@ -1393,13 +1447,10 @@ summary {
   margin-top: 10px;
 }
 .dnd-sheet .dnd-edit-toggle {
-  background: transparent;
-  border: 1px solid #b7aa90;
-  color: #302d25;
   flex-shrink: 0;
 }
 .dnd-read-only {
-  color: #645d4f;
+  color: var(--muted);
   font-size: 12px;
 }
 .dnd-value output {
@@ -1430,7 +1481,7 @@ summary {
   padding: 16px 0;
   flex-wrap: wrap;
   font-size: 13px;
-  color: #645d4f;
+  color: var(--muted);
 }
 .dnd-roll-toolbar label {
   flex-direction: row;
@@ -1453,7 +1504,7 @@ summary {
   min-width: 0;
 }
 .dnd-box {
-  border: 1px solid #d8ceba;
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 16px;
   min-width: 0;
@@ -1468,7 +1519,7 @@ summary {
 }
 .dnd-score {
   text-align: center;
-  border: 1px solid #d8ceba;
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 8px;
   min-width: 0;
@@ -1481,7 +1532,6 @@ summary {
   font-size: 16px;
 }
 .dnd-score output {
-  font-family: Georgia, serif;
   display: block;
   font-size: 32px;
   line-height: 1.4;
@@ -1489,8 +1539,6 @@ summary {
 }
 .dnd-sheet .dnd-roll {
   background: transparent;
-  border: 1px solid #c3b79e;
-  color: #302d25;
   padding: 10px;
   font-size: 13px;
   text-align: left;
@@ -1498,7 +1546,7 @@ summary {
   justify-content: space-between;
 }
 .dnd-sheet .dnd-roll:hover:not(:disabled) {
-  background: #d8c7a5;
+  background: var(--control-hover);
 }
 .dnd-sheet .dnd-roll:disabled {
   opacity: 0.65;
@@ -1543,7 +1591,7 @@ summary {
   gap: 14px;
   padding: 14px;
   margin: 4px 0 14px;
-  background: #fffaf080;
+  background: var(--input);
 }
 .dnd-health .dnd-value {
   display: grid;
@@ -1559,7 +1607,7 @@ summary {
   font-variant-numeric: tabular-nums;
 }
 .dnd-resource-limit {
-  color: #645d4f;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 .dnd-health .dnd-resource-limit {
@@ -1591,7 +1639,7 @@ summary {
   z-index: 2;
   gap: 6px 10px;
   padding: 8px 12px;
-  background: #fffaf0;
+  background: var(--input);
 }
 .dnd-health-actions,
 .dnd-combat-status {
@@ -1629,12 +1677,12 @@ summary {
   margin: 0;
   align-items: start;
   grid-column: 1 / -1;
-  border-top: 1px solid #d8ceba;
+  border-top: 1px solid var(--line);
   padding-top: 12px;
 }
 .dnd-attack {
   padding: 14px 0;
-  border-bottom: 1px solid #d8ceba;
+  border-bottom: 1px solid var(--line);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(250px, 1fr);
   gap: 8px 16px;
@@ -1686,7 +1734,7 @@ summary {
 .monster-combat {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
   margin-bottom: 12px;
-  background: #fffaf080;
+  background: var(--input);
 }
 .monster-score {
   min-width: 0;
@@ -1700,7 +1748,7 @@ summary {
 }
 .monster-action {
   padding: 12px 0;
-  border-bottom: 1px solid #d8ceba;
+  border-bottom: 1px solid var(--line);
   display: grid;
   gap: 8px;
   min-width: 0;
@@ -1759,22 +1807,27 @@ summary {
   position: sticky;
   top: -18px;
   z-index: 2;
-  background: #f3eddf;
+  background: var(--panel);
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  border-bottom: 1px solid #b7aa90;
+  border-bottom: 1px solid var(--line);
   padding: 10px 0;
   margin-bottom: 14px;
 }
 .dnd-sheet .dnd-tabs button {
   background: transparent;
-  color: #302d25;
+  color: var(--text);
   border: 1px solid transparent;
 }
+.dnd-sheet .dnd-tabs button:hover:not([aria-selected='true']) {
+  background: var(--control-hover);
+}
 .dnd-sheet .dnd-tabs button[aria-selected='true'] {
-  background: #514635;
-  color: #fffaf0;
+  background: var(--selection);
+  color: var(--selection-ink);
+  border-color: var(--selection-line);
+  font-weight: 700;
 }
 .dnd-tab-panel:not([hidden]) {
   display: grid;
@@ -1800,7 +1853,7 @@ summary {
   margin-top: 14px;
 }
 .dnd-entry {
-  border-bottom: 1px solid #b7aa90;
+  border-bottom: 1px solid var(--line);
   padding: 12px 0;
 }
 .dnd-action-group,
@@ -1852,13 +1905,13 @@ summary {
 }
 .dnd-rules-table :is(th, td) {
   padding: 4px 8px;
-  border: 1px solid #d8ceba;
+  border: 1px solid var(--line);
   text-align: start;
   vertical-align: top;
   overflow-wrap: normal;
 }
 .dnd-rules-table thead {
-  background: #eee6d6;
+  background: var(--card);
 }
 .dnd-action-group > :is(h3, p),
 .dnd-rules-card > :is(h4, p),
@@ -2106,7 +2159,7 @@ summary {
 dialog[aria-labelledby='srd-builder-title'] {
   color: var(--text);
   background: var(--panel);
-  border: 1px solid #74684f;
+  border: 1px solid var(--control-line);
   border-radius: 12px;
   padding: 24px;
   box-shadow: 0 16px 64px #000b;

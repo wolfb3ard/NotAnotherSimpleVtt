@@ -128,23 +128,45 @@ export function FloatingWindow({
     >
       <header className="sheet-window-header">
         <div className="sheet-window-handle" {...handle(false)}>
-          {sheet && <span className="eyebrow">CHARACTER SHEET</span>}
           <h2 id={title}>{heading}</h2>
         </div>
         <button
           aria-label={`${maximized ? 'Restore' : 'Maximize'} ${kind} window`}
           onClick={() => commit({ ...box, maximized: !maximized })}
         >
-          {maximized ? '❐' : '□'}
+          <svg
+            aria-hidden="true"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinejoin="round"
+          >
+            <path d={maximized ? 'M8 8h12v12H8z M16 8V4H4v12h4' : 'M5 5h14v14H5z'} />
+          </svg>
         </button>
         <button aria-label={sheet ? 'Close character sheet' : 'Dock roll window'} onClick={onClose}>
-          {sheet ? '×' : '↙'}
+          <svg
+            aria-hidden="true"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d={sheet ? 'm6 6 12 12M18 6 6 18' : 'm18 6-12 12m0-8v8h8'} />
+          </svg>
         </button>
       </header>
       <div className="sheet-window-body">{children}</div>
       {!maximized && (
         <div className="window-resize" {...handle(true)}>
-          ↘ Resize
+          Resize
         </div>
       )}
     </div>
