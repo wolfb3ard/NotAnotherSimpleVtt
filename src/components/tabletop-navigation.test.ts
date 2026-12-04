@@ -194,6 +194,63 @@ it('centers without sharing, highlights briefly, and ignores hidden tokens for p
     vi.useRealTimers();
   }
 });
+it('selects a visible controlled token, previews the snapped destination, then commits explicitly', async () => {
+  const hero = snapshot.tokens[0];
+  await render({
+    ...snapshot,
+    tokens: [
+      hero,
+      { ...hero, id: 'hidden', label: 'Hidden', hidden: true },
+      { ...hero, id: 'other', label: 'Other', controller_id: 'another-player' },
+    ],
+  });
+  await click('Find my character');
+  await click('Snap to grid');
+  const form = container.querySelector<HTMLFormElement>(
+    'form[aria-label="Move an existing token"]',
+  )!;
+  expect([...form.querySelector('select')!.options].map((option) => option.value)).toEqual([
+    '',
+    'token',
+  ]);
+  expect(form.querySelector('select')!.value).toBe('token');
+  const [x, y] = form.querySelectorAll('input');
+  await act(async () => {
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    setValue.call(x, '129');
+    x.dispatchEvent(new Event('input', { bubbles: true }));
+    setValue.call(y, '141');
+    y.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(form.textContent).toContain('Snapped destination: X 135, Y 145');
+  expect(commit).not.toHaveBeenCalled();
+  await click('Confirm move');
+  expect(commit).toHaveBeenCalledExactlyOnceWith('tabletop_move', {
+    id: 'token',
+    revision: 7,
+    x: 135,
+    y: 145,
+  });
+});
+
+it('blocks a move draft after the token changes or the player loses control', async () => {
+  const hero = snapshot.tokens[0];
+  await render();
+  await click('Find my character');
+  const x = container.querySelector<HTMLInputElement>('.token-move-form input')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(x, '150');
+    x.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await render({ ...snapshot, tokens: [{ ...hero, revision: 8 }] });
+  expect(container.textContent).toContain('Token changed. Reset the destination');
+  await click('Confirm move');
+  expect(commit).not.toHaveBeenCalled();
+  await render({ ...snapshot, tokens: [{ ...hero, controller_id: 'another-player' }] });
+  expect(container.textContent).toContain('No visible tokens you control in this scene.');
+  expect(container.querySelector('.token-move-form')).toBeNull();
+});
+
 it('keeps template pointer placement and numeric edits private until explicit Share; dimensions ignore zoom/grid', async () => {
   const userId = '00000000-0000-4000-8000-000000000003';
   await render({ ...snapshot, userId });
@@ -353,7 +410,7 @@ it('shows scaled Euclidean drag distance, snaps the submitted endpoint, preserve
 });
 it('Space pans over tokens in ruler mode, skips typing/buttons and releases on blur', async () => {
   await render();
-  await click('↔ Ruler');
+  await click('Ruler');
   expect(canvas.stage.draggable).toBe(false);
   expect((await key('keydown')).defaultPrevented).toBe(true);
   expect(canvas.stage.draggable).toBe(true);
@@ -388,7 +445,7 @@ it('does not interrupt an active token drag or turn a drawing gesture into panni
   expect((await key('keydown')).defaultPrevented).toBe(false);
   expect(canvas.token.draggable).toBe(true);
   await act(async () => canvas.token.onDragEnd(dragEvent()));
-  await click('↔ Ruler');
+  await click('Ruler');
   await act(async () => canvas.stage.onMouseDown({ evt: { button: 0 } }));
   expect((await key('keydown')).defaultPrevented).toBe(false);
   expect(canvas.stage.draggable).toBe(false);
@@ -513,7 +570,7 @@ it('right-drags empty map without selecting or moving tokens', async () => {
 });
 it('finishes Space-pan before restoring a drawing tool and never reuses a ruler line as fog', async () => {
   await render({ ...snapshot, role: 'gm', userId: 'gm' });
-  await click('↔ Ruler');
+  await click('Ruler');
   canvas.point = { x: 100, y: 100 };
   await act(async () => canvas.stage.onMouseDown({ evt: { button: 0 } }));
   canvas.point = { x: 200, y: 200 };
@@ -551,7 +608,7 @@ it('restores separate scene cameras and clears unfinished gestures when changing
   await render();
   await act(async () => canvas.stage.onWheel({ evt: { preventDefault() {}, deltaY: -1 } }));
   const oldScale = canvas.stage.scaleX;
-  await click('↔ Ruler');
+  await click('Ruler');
   await act(async () => canvas.stage.onMouseDown({ evt: { button: 0 } }));
   const other = {
     ...snapshot,

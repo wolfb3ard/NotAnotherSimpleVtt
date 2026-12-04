@@ -119,7 +119,16 @@ export function useTabletopEdits(scope: string, sceneId: string | undefined, run
     if (currentScope.current === scope)
       setState((s) =>
         history !== undefined
-          ? { scope, history: JSON.parse(history), message: 'Tabletop change confirmed.' }
+          ? {
+              scope,
+              history: JSON.parse(history),
+              message:
+                attempt.command === 'tabletop_undo'
+                  ? 'Map edit undone.'
+                  : attempt.command === 'tabletop_move'
+                    ? 'Token move confirmed.'
+                    : 'Tabletop change confirmed.',
+            }
           : rejection
             ? { ...s, attempt: undefined, message: rejection }
             : {
