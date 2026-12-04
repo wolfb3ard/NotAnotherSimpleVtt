@@ -22,7 +22,10 @@ import { useTabletopEdits } from './use-tabletop-edits';
 import { monsterId } from '@/lib/monster-sheet';
 import { EncounterPanel, EncounterTurnCue } from './encounter-panel';
 import { TableTokenList } from './table-token-list';
-import { PracticeTable } from './practice-table';
+import { PracticeScene, PracticeTable } from './practice-table';
+import { FirstSessionGuide } from './first-session-guide';
+import { ScenePublishReview } from './scene-publish-review';
+import type { GuideStep } from '@/lib/onboarding';
 import { tableSystem } from '@/lib/table-system';
 import { useRoomAttention } from './use-room-attention';
 
@@ -43,8 +46,13 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
   const [diceZoom, setDiceZoom] = useDiceZoom();
   const [snapshot, setSnapshot] = useState(initial);
   const prepare = useRef<string | undefined>(undefined);
-  const [bringParty, setBringParty] = useState(false);
   const [tab, setTab] = useState<Tab>('party');
+  const [panelsOpen, setPanelsOpen] = useState(true);
+  const mapRegion = useRef<HTMLDivElement>(null);
+  function openPanel(next: Tab) {
+    setTab(next);
+    setPanelsOpen(true);
+  }
   const [layout, setLayout] = useState<WindowLayout>({ detached: false });
   const [loaded, setLoaded] = useState(false);
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');
@@ -62,6 +70,8 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
     // Reading browser storage after hydration keeps the initial server and client markup identical.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLayout({ ...restored, actor: actor?.id });
+    if (!firstSnapshot.game.active_scene_id && window.matchMedia?.('(max-width: 52rem)').matches)
+      setPanelsOpen(false);
     if (firstSnapshot.role === 'gm' && actor && monsterId(actor.sheet)) setVisibility('private');
     setLoaded(true);
   }, [storageKey, firstSnapshot]);
@@ -86,7 +96,12 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
   }>();
   const [quickBusy, setQuickBusy] = useState(false);
   const focusToken = useRef<(id: string) => void>(null);
-  const [mapPreview, setMapPreview] = useState({ sceneId: '', enabled: false });
+  const [previewScene, setPreviewScene] = useState<string>();
+  const [practiceOpen, setPracticeOpen] = useState(false);
+  const guide = useRef<HTMLDetailsElement>(null);
+  const sceneName = useRef<HTMLInputElement>(null);
+  const characterName = useRef<HTMLInputElement>(null);
+  const inviteButton = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState('');
   const [sync, setSync] = useState('Snapshot loaded');
   const [live, setLive] = useState(false);
@@ -113,10 +128,18 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
   const scene = snapshot.scenes.find(
     (s) => s.id === (snapshot.preparedSceneId ?? snapshot.game.active_scene_id),
   );
+  const sceneView = `${snapshot.game.active_scene_id}:${scene?.id}`;
+  const inPlayerPreview = previewScene === sceneView;
+  const myCharacter = snapshot.actors.find(
+    (a) => a.kind === 'character' && a.owner_id === snapshot.userId,
+  );
+  const hasRolled =
+    snapshot.onboarding?.hasRolled || snapshot.rolls.some((r) => r.author_id === snapshot.userId);
   const tabletopEdits = useTabletopEdits(
     `${snapshot.userId}:${snapshot.game.id}:${scene?.id ?? 'none'}`,
     scene?.id,
     run,
+    !inPlayerPreview,
   );
   const actor = snapshot.actors.find((a) => a.id === selectedActor);
   const quickToken = snapshot.tokens.find(
@@ -155,6 +178,60 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
     changeLayout({ actor: id });
     setInitialBuilderActor(startBuilder ? id : undefined);
     return true;
+  }
+  function startCharacter() {
+    openPanel('party');
+    setCreateActor(true);
+    requestAnimationFrame(() => characterName.current?.focus());
+  }
+  function startFirstRoll() {
+    setRollActor(myCharacter?.id ?? '');
+    openPanel('dice');
+  }
+  function openSceneUpload() {
+    openPanel('scenes');
+    requestAnimationFrame(() => sceneName.current?.focus());
+  }
+  function openSceneTools() {
+    if (!scene) {
+      if (gm) openSceneUpload();
+      return;
+    }
+    const tools = mapRegion.current?.querySelector<HTMLDetailsElement>('details[data-scene-tools]');
+    if (!tools) return;
+    if (window.matchMedia('(max-width: 52rem)').matches) setPanelsOpen(false);
+    tools.open = true;
+    requestAnimationFrame(() => tools.querySelector('summary')?.focus());
+  }
+  function openInvitations() {
+    openPanel('settings');
+    requestAnimationFrame(() => inviteButton.current?.focus());
+  }
+  function firstSessionAction(step: GuideStep) {
+    switch (step.id) {
+      case 'character':
+        startCharacter();
+        return;
+      case 'invite':
+        openInvitations();
+        return;
+    }
+    switch (step.action) {
+      case 'scenes':
+        openSceneUpload();
+        break;
+      case 'sheet':
+        if (myCharacter) openSheet(myCharacter.id);
+        break;
+      case 'dice':
+        startFirstRoll();
+        break;
+      case 'map':
+        openSceneTools();
+        break;
+      default:
+        openPanel(step.action);
+    }
   }
   const controlledActors = snapshot.actors.filter(
     (a) =>
@@ -200,6 +277,12 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
         }
         if (next.length) setAnimations((queue) => [...queue, ...next].slice(-4));
         setSnapshot(updated);
+        setPreviewScene((current) =>
+          current ===
+          `${updated.game.active_scene_id}:${updated.preparedSceneId ?? updated.game.active_scene_id ?? undefined}`
+            ? current
+            : undefined,
+        );
         setQuickActions((current) =>
           updated.tokens.some(
             (t) =>
@@ -438,122 +521,204 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
       </main>
     );
   return (
-    <main className="room">
+    <main className="room" data-panels-open={panelsOpen}>
       <header className="room-header">
-        <Link href="/" className="brand" title="Back to games">
-          ◈ Not Another Simple Vtt
-        </Link>
-        <span className="header-divider" />
-        <div>
-          <strong>{snapshot.game.name}</strong>
+        <div className="room-heading">
+          <h1>{snapshot.game.name}</h1>
           <span className="small muted">
-            {gm ? 'Game Master' : 'Player'} · {snapshot.members.length} adventurers
+            {gm ? 'Game Master' : 'Player'}
+            {scene &&
+              ` · ${inPlayerPreview ? 'Player preview' : snapshot.preparedSceneId ? 'Private draft' : 'Live'}: ${scene.name}`}
           </span>
         </div>
-        <span className={`connection ${live && attention.online ? 'connected' : ''}`} role="status">
-          {attention.online
-            ? live
-              ? 'Live channel connected'
-              : 'Live channel reconnecting'
-            : 'Offline'}
-          {' · '}
-          {sync}
-          <span aria-live="off">
-            {' · '}
-            {Math.max(0, Math.floor((attention.now - syncedAt) / 1000))}s ago
-          </span>
-        </span>
-        <Link className="button ghost" href={`/games/${snapshot.game.id}/journal`} prefetch={false}>
-          Journal
-        </Link>
-        <Link className="button ghost" href="/">
-          Leave table ↗
-        </Link>
+        <details className="room-presence">
+          <summary>
+            <span role="status">
+              {!attention.online
+                ? 'Offline'
+                : sync === 'Snapshot sync failed'
+                  ? 'View may be stale'
+                  : live
+                    ? 'Connected'
+                    : 'Reconnecting'}
+            </span>
+            {' · Presence'}
+          </summary>
+          <div className="room-presence-popover">
+            <p className="connection">
+              <span data-connected={live && attention.online}>
+                {attention.online
+                  ? live
+                    ? 'Live channel connected'
+                    : 'Live channel reconnecting'
+                  : 'Offline'}
+              </span>
+              {' · '}
+              {sync}
+              {' · '}
+              {Math.max(0, Math.floor((attention.now - syncedAt) / 1000))}s ago
+            </p>
+            <h2>Who is online {attention.fresh ? `(${attention.members.length})` : '(unknown)'}</h2>
+            <p className="small muted">Presence shows open tabs and can lag behind disconnects.</p>
+            <ul>
+              {snapshot.members.map((m) => {
+                const presence = attention.members.find((p) => p.user_id === m.user_id);
+                return (
+                  <li key={m.user_id}>
+                    {m.display_name} ·{' '}
+                    {!attention.fresh
+                      ? 'Unknown — presence unavailable'
+                      : !presence
+                        ? 'Offline'
+                        : `${presence.live ? 'Online · live' : 'Online · reconnecting live channel'} · ${presence.tabs} tab(s)`}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </details>
+        <nav className="room-links" aria-label="Campaign navigation">
+          <Link
+            className="button ghost"
+            href={`/games/${snapshot.game.id}/journal`}
+            prefetch={false}
+          >
+            Journal
+          </Link>
+          <Link className="button ghost" href="/">
+            Leave table
+          </Link>
+        </nav>
       </header>
-      <RoomShortcuts
-        showAudience={false}
-        actors={snapshot.actors}
-        userId={snapshot.userId}
-        gm={gm}
-        visibility={visibility}
-        onVisibilityChange={setVisibility}
-        onParty={() => setTab('party')}
-        onOpen={(id) => {
-          openSheet(id);
-        }}
-      />
+      <div className="room-tools">
+        <RoomShortcuts
+          showAudience={false}
+          actors={snapshot.actors}
+          userId={snapshot.userId}
+          gm={gm}
+          visibility={visibility}
+          onVisibilityChange={setVisibility}
+          onParty={() => openPanel('party')}
+          onOpen={(id) => {
+            openSheet(id);
+          }}
+        />
+        <button
+          aria-controls="room-panels"
+          aria-expanded={panelsOpen}
+          onClick={() => setPanelsOpen(!panelsOpen)}
+        >
+          {panelsOpen ? 'Map only' : 'Show room panels'}
+        </button>
+        {inPlayerPreview && panelsOpen && (
+          <button className="room-panel-exit-preview" onClick={() => setPreviewScene(undefined)}>
+            Exit preview
+          </button>
+        )}
+      </div>
       <EncounterTurnCue snapshot={snapshot} />
-      <details className="room-presence">
-        <summary>
-          Who is online {attention.fresh ? `(${attention.members.length})` : '(unknown)'}
-        </summary>
-        <p>
-          Presence uses heartbeats, not activity. Tabs expire after 12 seconds; suspended tabs may
-          appear offline. Live-channel state is separate from snapshot polling.
-        </p>
-        <ul>
-          {snapshot.members.map((m) => {
-            const presence = attention.members.find((p) => p.user_id === m.user_id);
-            return (
-              <li key={m.user_id}>
-                {m.display_name} ·{' '}
-                {!attention.fresh
-                  ? 'Unknown — presence unavailable'
-                  : !presence
-                    ? 'Offline'
-                    : `${presence.live ? 'Online · live' : 'Online · reconnecting live channel'} · ${presence.tabs} tab(s)`}
-              </li>
-            );
-          })}
-        </ul>
-      </details>
       {!attention.online && (
-        <p role="alert">
+        <p className="room-offline" role="alert">
           Offline. New changes cannot be confirmed. Do not repeat unconfirmed writes with new
           inputs; reconnect and check their state.
         </p>
       )}
       <div className="room-body">
-        <Tabletop
-          key={scene?.id ?? 'empty'}
-          snapshot={snapshot}
-          edits={tabletopEdits}
-          run={run}
-          attention={snapshot.preparedSceneId ? undefined : attention}
-          focusTokenRef={focusToken}
-          openTokenSheet={(actorId) => {
-            if (
-              snapshot.actors.some((a) => a.id === actorId) &&
-              leaveQuickActions() &&
-              openSheet(actorId)
-            )
-              setQuickActions(undefined);
-          }}
-          openQuickActions={(tokenId, anchor) => {
-            if (quickActions?.tokenId !== tokenId && !leaveQuickActions()) return false;
-            const target = snapshot.tokens.find((t) => t.id === tokenId);
-            if (
-              gm &&
-              quickActions?.tokenId !== tokenId &&
-              monsterId(
-                snapshot.actors.find((a) => a.id === target?.actor_id)?.sheet ?? emptySheet(),
-              )
-            )
-              setVisibility('private');
-            setQuickActions({ tokenId, anchor });
-            return true;
-          }}
-          closeQuickActions={closeQuickActions}
-          onPreviewChange={(preview) => {
-            if (preview) {
-              if (!leaveQuickActions()) return false;
-              setQuickActions(undefined);
-              setQuickBusy(false);
+        <div
+          className="room-map"
+          ref={mapRegion}
+          tabIndex={-1}
+          aria-label="Map workspace"
+          role="region"
+        >
+          <Tabletop
+            key={scene?.id ?? 'empty'}
+            snapshot={snapshot}
+            edits={tabletopEdits}
+            run={run}
+            playerPreview={inPlayerPreview}
+            emptyTable={
+              <>
+                <h2>{gm ? 'Set up your first scene' : 'Welcome to the table'}</h2>
+                <p>
+                  {gm
+                    ? 'Add a map, then invite your players. New maps stay private until you publish.'
+                    : 'Your GM is preparing the map. You can set up your character and roll now.'}
+                </p>
+                <div className="wrap first-session-actions">
+                  {gm ? (
+                    <button className="primary" onClick={openSceneUpload}>
+                      Add a map
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        className="primary"
+                        onClick={() => (myCharacter ? openSheet(myCharacter.id) : startCharacter())}
+                      >
+                        {myCharacter ? `Open ${myCharacter.name}’s sheet` : 'Create my character'}
+                      </button>
+                      {myCharacter && !hasRolled && (
+                        <button onClick={startFirstRoll}>Open dice tray</button>
+                      )}
+                    </>
+                  )}
+                  <button onClick={() => setPracticeOpen(true)}>Try private practice</button>
+                  <button
+                    className="ghost"
+                    onClick={() => {
+                      openPanel('settings');
+                      requestAnimationFrame(() => {
+                        if (!guide.current) return;
+                        guide.current.open = true;
+                        guide.current.querySelector('summary')?.focus();
+                      });
+                    }}
+                  >
+                    First-session guide
+                  </button>
+                </div>
+              </>
             }
-            setMapPreview({ sceneId: scene?.id ?? '', enabled: preview });
-            return true;
-          }}
-        />
+            attention={snapshot.preparedSceneId ? undefined : attention}
+            focusTokenRef={focusToken}
+            openTokenSheet={(actorId) => {
+              if (
+                snapshot.actors.some((a) => a.id === actorId) &&
+                leaveQuickActions() &&
+                openSheet(actorId)
+              )
+                setQuickActions(undefined);
+            }}
+            openQuickActions={(tokenId, anchor) => {
+              if (quickActions?.tokenId !== tokenId && !leaveQuickActions()) return false;
+              const target = snapshot.tokens.find((t) => t.id === tokenId);
+              if (
+                gm &&
+                quickActions?.tokenId !== tokenId &&
+                monsterId(
+                  snapshot.actors.find((a) => a.id === target?.actor_id)?.sheet ?? emptySheet(),
+                )
+              )
+                setVisibility('private');
+              setQuickActions({ tokenId, anchor });
+              return true;
+            }}
+            closeQuickActions={closeQuickActions}
+            onPreviewChange={(preview) => {
+              if (preview) {
+                if (!leaveQuickActions()) return false;
+                setQuickActions(undefined);
+                setQuickBusy(false);
+              }
+              setPreviewScene(preview ? sceneView : undefined);
+              return true;
+            }}
+          />
+        </div>
+        {practiceOpen && (
+          <PracticeScene role={snapshot.role} onClose={() => setPracticeOpen(false)} />
+        )}
         {quickToken && quickActions && (
           <TokenQuickActions
             key={quickToken.id}
@@ -575,7 +740,7 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
               setExpression(expression);
               setRollType(rollType);
               setModifier('0');
-              setTab('dice');
+              openPanel('dice');
             }}
             onClose={closeQuickActions}
             onSheet={() => {
@@ -606,7 +771,7 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
             }
           />
         )}
-        <aside className="sidebar">
+        <aside id="room-panels" className="sidebar" hidden={!panelsOpen}>
           <nav className="tabs" aria-label="Room panels">
             {(
               [
@@ -622,7 +787,7 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
                 key={t}
                 aria-current={tab === t ? 'page' : undefined}
                 className={tab === t ? 'active' : ''}
-                onClick={() => setTab(t)}
+                onClick={() => openPanel(t)}
               >
                 {t === 'settings'
                   ? 'Settings'
@@ -641,12 +806,6 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
             </div>
           )}
           <div className="panel">
-            {tab === 'settings' && (
-              <>
-                <p>Table rules: {tableSystem(snapshot.game).label}</p>
-                <PracticeTable role={snapshot.role} />
-              </>
-            )}
             {tab === 'encounter' && snapshot.preparedSceneId && (
               <p>
                 Return to the live scene to run initiative. Add creatures and save encounter groups
@@ -660,9 +819,15 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
                 run={run}
                 refresh={refresh}
                 onFocusToken={
-                  mapPreview.enabled && mapPreview.sceneId === scene?.id
+                  inPlayerPreview
                     ? undefined
-                    : (id) => focusToken.current?.(id)
+                    : (id) => {
+                        focusToken.current?.(id);
+                        if (window.matchMedia('(max-width: 52rem)').matches) {
+                          setPanelsOpen(false);
+                          requestAnimationFrame(() => mapRegion.current?.focus());
+                        }
+                      }
                 }
                 onSheet={(id) => {
                   openSheet(id);
@@ -689,14 +854,18 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
                     <button
                       onClick={() => setCreateActor(!createActor)}
                       aria-label="Create character"
+                      aria-expanded={createActor}
                     >
-                      +
+                      Create character
                     </button>
                   </div>
                   <p className="muted small">
                     Click a character to open their sheet. Or focus a card and press Enter.
                   </p>
-                  {gm && (
+                  {!gm && !!scene && !hasRolled && myCharacter && (
+                    <button onClick={startFirstRoll}>Open dice tray for {myCharacter.name}</button>
+                  )}
+                  {gm && !inPlayerPreview && (
                     <details>
                       <summary>SRD monsters · Add independent creatures</summary>
                       <MonsterLibrary snapshot={snapshot} run={run} />
@@ -725,7 +894,13 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
                     >
                       <label>
                         Name
-                        <input name="name" required maxLength={100} placeholder="A new hero…" />
+                        <input
+                          ref={characterName}
+                          name="name"
+                          required
+                          maxLength={100}
+                          placeholder="A new hero…"
+                        />
                       </label>
                       {gm && (
                         <>
@@ -778,10 +953,9 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
                     <div className="empty">
                       <span>♧</span>
                       <h3>Your party starts here.</h3>
-                      <p>Create your first character sheet.</p>
                     </div>
                   )}
-                  {scene && (
+                  {scene && !inPlayerPreview && (
                     <>
                       <TableTokenList
                         key={scene.id}
@@ -819,7 +993,7 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
                 detached={diceDetached}
                 onDock={() => {
                   setDiceDetached(false);
-                  setTab('dice');
+                  openPanel('dice');
                 }}
               >
                 <div className="stack">
@@ -1045,21 +1219,22 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
             )}
             {tab === 'scenes' && gm && (
               <div className="stack">
-                <h2>Your scenes</h2>
+                <h2>Scene preparation</h2>
                 <p>
-                  {snapshot.preparedSceneId
-                    ? `Preparing ${scene?.name} privately.`
-                    : 'Viewing the players’ scene.'}
+                  {inPlayerPreview
+                    ? 'Player preview is read-only. Exit preview on the map to continue preparing.'
+                    : snapshot.preparedSceneId
+                      ? `Preparing ${scene?.name} privately. Players stay on the current live map until you publish.`
+                      : scene
+                        ? `Live scene: ${scene.name}. Map edits here are visible to players.`
+                        : 'Upload a map to start a private draft.'}
                 </p>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={bringParty}
-                    onChange={(e) => setBringParty(e.target.checked)}
-                  />{' '}
-                  Bring current party to the destination spawn when showing a scene. Existing
-                  placements are kept.
-                </label>
+                {!inPlayerPreview &&
+                  !!snapshot.game.active_scene_id &&
+                  !snapshot.onboarding?.invited &&
+                  !snapshot.members.some((member) => member.role === 'player') && (
+                    <button onClick={openInvitations}>Invite your first player</button>
+                  )}
                 {snapshot.scenes.map((s) => (
                   <article key={s.id} className="scene-card">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1074,11 +1249,12 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
                     <div>
                       <strong>{s.name}</strong>
                       <small>
+                        {s.id === snapshot.game.active_scene_id ? 'Live' : 'Private draft'} ·{' '}
                         {s.width} × {s.height} · {s.unit}
                       </small>
                     </div>
                     <button
-                      disabled={s.id === scene?.id}
+                      disabled={inPlayerPreview || s.id === scene?.id}
                       onClick={() => {
                         if (!leaveQuickActions()) return;
                         prepare.current = s.id;
@@ -1091,24 +1267,32 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
                           ? 'Return to live scene'
                           : 'Prepare'}
                     </button>
-                    <button
-                      className={s.id === snapshot.preparedSceneId ? 'primary' : undefined}
-                      disabled={s.id === snapshot.game.active_scene_id}
-                      onClick={() =>
-                        run('scene_publish', {
-                          scene_id: s.id,
-                          previous: snapshot.game.active_scene_id,
-                          revision: s.revision,
-                          party: bringParty,
-                        })
-                      }
-                    >
-                      {s.id === snapshot.game.active_scene_id ? 'Live' : 'Show to players'}
-                    </button>
                   </article>
                 ))}
-                {scene && (
+                {scene && !inPlayerPreview && (
                   <>
+                    <button onClick={openSceneTools}>Grid, fog, spawn &amp; placement</button>
+                    <p className="small muted">
+                      Place a linked token to use an existing sheet, or add an independent creature
+                      with its own HP, uses, and notes. Use Player view on the map to check fog and
+                      token visibility.
+                    </p>
+                    {snapshot.preparedSceneId && (
+                      <ScenePublishReview
+                        key={`${sceneView}:${scene.revision}`}
+                        scene={scene}
+                        snapshot={snapshot}
+                        blocked={tabletopEdits.blocked}
+                        onPublish={(party) =>
+                          run('scene_publish', {
+                            scene_id: scene.id,
+                            previous: snapshot.game.active_scene_id,
+                            revision: scene.revision,
+                            party,
+                          })
+                        }
+                      />
+                    )}
                     <details>
                       <summary>Add creatures to {scene.name}</summary>
                       <MonsterLibrary snapshot={snapshot} run={run} />
@@ -1168,56 +1352,64 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
                     ))}
                   </>
                 )}
-                <form
-                  className="card stack"
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    const form = new FormData(e.currentTarget);
-                    const element = e.currentTarget;
-                    setPending(true);
-                    setError('');
-                    try {
-                      const assetId = await imageUpload(form.get('image') as File, 'background');
-                      const data = await run('scene_draft', {
-                        name: form.get('name'),
-                        asset_id: assetId,
-                      });
-                      if (data?.id) {
-                        element.reset();
-                        prepare.current = data.id;
-                        await refresh();
+                {!inPlayerPreview && (
+                  <form
+                    className="card stack"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const form = new FormData(e.currentTarget);
+                      const element = e.currentTarget;
+                      setPending(true);
+                      setError('');
+                      try {
+                        const assetId = await imageUpload(form.get('image') as File, 'background');
+                        const data = await run('scene_draft', {
+                          name: form.get('name'),
+                          asset_id: assetId,
+                        });
+                        if (data?.id) {
+                          element.reset();
+                          prepare.current = data.id;
+                          await refresh();
+                        }
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'Upload failed.');
+                      } finally {
+                        setPending(false);
                       }
-                    } catch (err) {
-                      setError(err instanceof Error ? err.message : 'Upload failed.');
-                    } finally {
-                      setPending(false);
-                    }
-                  }}
-                >
-                  <h3>Upload a scene</h3>
-                  <label>
-                    Scene name
-                    <input name="name" required maxLength={100} placeholder="The quiet clearing" />
-                  </label>
-                  <label>
-                    Background image
-                    <input
-                      name="image"
-                      required
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                    />
-                  </label>
-                  <p className="small muted">
-                    PNG, JPEG, WebP · up to 4 MB / 4096 px.
-                    <br />
-                    New scenes start fully concealed.
-                  </p>
-                  <button className="primary" disabled={pending}>
-                    {pending ? 'Uploading…' : 'Create scene'}
-                  </button>
-                </form>
-                {scene && (
+                    }}
+                  >
+                    <h3>Upload a scene</h3>
+                    <label>
+                      Scene name
+                      <input
+                        ref={sceneName}
+                        name="name"
+                        required
+                        maxLength={100}
+                        placeholder="The quiet clearing"
+                      />
+                    </label>
+                    <label>
+                      Background image
+                      <input
+                        name="image"
+                        required
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                      />
+                    </label>
+                    <p className="small muted">
+                      PNG, JPEG, WebP · up to 4 MB / 4096 px.
+                      <br />
+                      New scenes start fully concealed.
+                    </p>
+                    <button className="primary" disabled={pending}>
+                      {pending ? 'Uploading…' : 'Create scene'}
+                    </button>
+                  </form>
+                )}
+                {scene && !inPlayerPreview && (
                   <div className="card stack">
                     <h3>Fog of war</h3>
                     <p className="small muted">
@@ -1226,15 +1418,22 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
                     </p>
                     <button
                       disabled={tabletopEdits.blocked}
-                      onClick={() =>
-                        tabletopEdits.commit('tabletop_fog', {
+                      onClick={() => {
+                        if (
+                          !snapshot.preparedSceneId &&
+                          !window.confirm(
+                            `Reveal all of ${scene.name} to players now? Undo can restore fog, but players may already have seen the map.`,
+                          )
+                        )
+                          return;
+                        void tabletopEdits.commit('tabletop_fog', {
                           id: scene.id,
                           revision: scene.revision,
                           fog: [
                             { x: 0, y: 0, width: scene.width, height: scene.height, reveal: true },
                           ],
-                        })
-                      }
+                        });
+                      }}
                     >
                       Reveal entire scene
                     </button>
@@ -1258,6 +1457,12 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
               <div className="stack">
                 <span className="eyebrow">YOUR SHARED SPACE</span>
                 <h2>Room details</h2>
+                <p>Table rules: {tableSystem(snapshot.game).label} · Customizable sheets</p>
+                <details ref={guide}>
+                  <summary>First-session guide</summary>
+                  <FirstSessionGuide snapshot={snapshot} onGo={firstSessionAction} />
+                </details>
+                <PracticeTable role={snapshot.role} />
                 <h3>The party</h3>
                 {snapshot.members.map((m) => (
                   <div className="row member" key={m.user_id}>
@@ -1272,6 +1477,7 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
                   <>
                     <div className="section-divider">INVITATIONS</div>
                     <button
+                      ref={inviteButton}
                       onClick={async () => {
                         const data = await run('invite', {});
                         if (data?.url) setInvite(data.url);
@@ -1338,7 +1544,6 @@ function RoomWorkspace({ initial, storageKey }: { initial: Snapshot; storageKey:
               </div>
             )}
           </div>
-          <footer className="sidebar-footer">YOUR WORLD. YOUR RULES.</footer>
         </aside>
       </div>
       {actor && (

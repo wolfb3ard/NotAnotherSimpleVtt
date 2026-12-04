@@ -28,7 +28,12 @@ export function isUndoShortcut(event: KeyboardEvent) {
 }
 
 /** Confirmed server history only; persist uncertain attempts for exact retries. */
-export function useTabletopEdits(scope: string, sceneId: string | undefined, run: Run) {
+export function useTabletopEdits(
+  scope: string,
+  sceneId: string | undefined,
+  run: Run,
+  allowUndoShortcut = true,
+) {
   const [state, setState] = useState<State>({ scope: '', history: [], message: '' });
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
@@ -119,7 +124,16 @@ export function useTabletopEdits(scope: string, sceneId: string | undefined, run
     if (currentScope.current === scope)
       setState((s) =>
         history !== undefined
-          ? { scope, history: JSON.parse(history), message: 'Tabletop change confirmed.' }
+          ? {
+              scope,
+              history: JSON.parse(history),
+              message:
+                attempt.command === 'tabletop_undo'
+                  ? 'Map edit undone.'
+                  : attempt.command === 'tabletop_move'
+                    ? 'Token move confirmed.'
+                    : 'Tabletop change confirmed.',
+            }
           : rejection
             ? { ...s, attempt: undefined, message: rejection }
             : {
@@ -147,6 +161,7 @@ export function useTabletopEdits(scope: string, sceneId: string | undefined, run
     });
   }
   useEffect(() => {
+    if (!allowUndoShortcut) return;
     function keydown(event: KeyboardEvent) {
       if (!event.defaultPrevented && isUndoShortcut(event) && !blocked && state.history.length) {
         event.preventDefault();

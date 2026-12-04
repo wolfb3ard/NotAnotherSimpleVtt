@@ -41,11 +41,11 @@ export function firstSessionSteps(snapshot: Snapshot): GuideStep[] {
     return [
       {
         id: 'invite',
-        label: 'Invite players · Room → Create invitation link',
+        label: 'Create an invitation link',
         done: !!snapshot.onboarding?.invited || snapshot.members.some((m) => m.role === 'player'),
         action: 'settings',
       },
-      { id: 'map', label: 'Upload and activate a map · Scenes', done: !!scene, action: 'scenes' },
+      { id: 'map', label: 'Upload and publish a map', done: !!scene, action: 'scenes' },
       {
         id: 'scale',
         label: 'Calibrate · draw a known distance, then Set scale',
@@ -92,7 +92,7 @@ export function firstSessionSteps(snapshot: Snapshot): GuideStep[] {
     },
     {
       id: 'character',
-      label: 'Create a character, or ask the GM to assign an existing one',
+      label: 'Create a character',
       done: mine.length > 0,
       action: 'party',
     },
@@ -108,11 +108,11 @@ export function firstSessionSteps(snapshot: Snapshot): GuideStep[] {
       done:
         mine.length > 0 &&
         mine.every((a) => findableTokens(snapshot).some((t) => t.actor_id === a.id)),
-      action: 'party',
+      action: 'map',
     },
     {
       id: 'roll',
-      label: 'Make a test roll · check its audience first',
+      label: 'Open dice and choose who can see your roll',
       done:
         !!snapshot.onboarding?.hasRolled ||
         snapshot.rolls.some((r) => r.author_id === snapshot.userId),

@@ -135,6 +135,10 @@ it('routes both full-scene fog controls through the shared reversible operation 
   const button = (name: string) =>
     [...container.querySelectorAll('button')].find((b) => b.textContent === name)!;
   await act(async () => button('Scenes').click());
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  await act(async () => button('Reveal entire scene').click());
+  expect(mutate.mock.calls.some(([, command]) => command === 'tabletop_fog')).toBe(false);
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('players may already have seen'));
   for (const name of ['Reveal entire scene', 'Conceal entire scene']) {
     await act(async () => button(name).click());
     expect(mutate).toHaveBeenLastCalledWith(

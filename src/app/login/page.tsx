@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { LoginForm } from '@/components/login-form';
 import { configured } from '@/lib/supabase/server';
+import { safeAuthNext } from '@/lib/auth-redirect';
 
 export default async function Login({
   searchParams,
@@ -8,6 +9,8 @@ export default async function Login({
   searchParams: Promise<{ next?: string; error?: string }>;
 }) {
   const params = await searchParams;
+  const next = safeAuthNext(params.next);
+  const invitation = next !== '/';
   return (
     <main className="auth-shell">
       <section className="auth-art">
@@ -29,16 +32,19 @@ export default async function Login({
         <span className="subtle">SYSTEM-AGNOSTIC · BUILT FOR SHARED STORIES</span>
       </section>
       <section className="auth-form">
-        <span className="eyebrow">WELCOME TO THE TABLE</span>
-        <h2>Your next adventure awaits.</h2>
-        <p className="muted">Sign in with your Google account.</p>
+        <h2>{invitation ? 'Sign in to join your party' : 'Sign in to your table'}</h2>
+        <p className="muted">
+          {invitation
+            ? 'Continue with Google. We’ll bring you back to your invitation to choose a display name and join.'
+            : 'Continue with Google to create a game or return to your table.'}
+        </p>
         {!configured() ? (
           <div className="notice">
             Connect Supabase to enable sign-in. Follow the setup steps in README.md and add your
             credentials to .env.local.
           </div>
         ) : (
-          <LoginForm next={params.next || '/'} />
+          <LoginForm next={next} />
         )}
         {params.error && (
           <p className="notice" role="alert">

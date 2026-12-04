@@ -33,6 +33,7 @@ import {
 
 type Point = { x: number; y: number };
 type TokenMove = Point & { id: string; revision: number };
+type MoveDraft = { scope: string; id: string; revision: number; x: string; y: string };
 type TokenDrag = { anchor: Token; tokens: Token[]; delta: Point; moved: boolean };
 type Mode =
   | 'move'
@@ -256,6 +257,8 @@ function TabletopScene({
   closeQuickActions,
   openTokenSheet,
   onPreviewChange,
+  playerPreview,
+  emptyTable,
   children,
   attention,
   focusTokenRef,
@@ -267,6 +270,8 @@ function TabletopScene({
   closeQuickActions?: () => void;
   openTokenSheet?: (actorId: string) => void;
   onPreviewChange?: (preview: boolean) => boolean;
+  playerPreview?: boolean;
+  emptyTable?: React.ReactNode;
   children?: React.ReactNode;
   attention?: RoomAttention;
   focusTokenRef?: React.Ref<(tokenId: string) => void>;
@@ -276,13 +281,18 @@ function TabletopScene({
   const stage = useRef<Konva.Stage>(null);
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
   const [mode, setMode] = useState<Mode>('move');
-  const [preview, setPreview] = useState(false);
+  const [localPreview, setPreview] = useState(false);
+  const preview = playerPreview ?? localPreview;
   const [start, setStart] = useState<Point | null>(null);
   const [end, setEnd] = useState<Point | null>(null);
   const [drawing, setDrawing] = useState(false);
   const [calibration, setCalibration] = useState('5');
   const [unit, setUnit] = useState('ft');
   const [selected, setSelected] = useState<string[]>([]);
+  const [moveDraft, setMoveDraft] = useState<MoveDraft>();
+  const [movePanelOpen, setMovePanelOpen] = useState(false);
+  const movePanel = useRef<HTMLDetailsElement>(null);
+  const moveSummary = useRef<HTMLElement>(null);
   const [highlighted, setHighlighted] = useState<string>();
   const highlightTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const marqueeStart = useRef<Point | null>(null);
@@ -471,15 +481,13 @@ function TabletopScene({
       if (confirmed) setMode('move');
     }
   }
-  function centerToken(id: string) {
-    if (preview) return;
-    const token = findable.find((t) => t.id === id);
-    if (!token) return;
+  function centerToken(token: Token) {
     setPosition({
       x: dimensions.width / 2 - token.x * scale,
       y: dimensions.height / 2 - token.y * scale,
     });
     setSelected([token.id]);
+    setMoveDraft(undefined);
   }
   useImperativeHandle(focusTokenRef, () => (id) => {
     if (preview) return;
@@ -561,6 +569,46 @@ function TabletopScene({
   const selectedIds = new Set(selected);
   const previewOrigins = new Map(dragPreview?.tokens.map((t) => [t.id, t]));
   const controlsToken = (token: Token) => gm || token.controller_id === snapshot.userId;
+  const movableTokens = preview ? [] : renderedTokens.filter(controlsToken);
+  const moveToken =
+    selected.length === 1 ? movableTokens.find((t) => t.id === selected[0]) : undefined;
+  const draft =
+    moveDraft?.scope === scope && moveDraft.id === moveToken?.id ? moveDraft : undefined;
+  const staleMove = !!draft && draft.revision !== moveToken?.revision;
+  const requested = draft?.x && draft.y ? { x: Number(draft.x), y: Number(draft.y) } : null;
+  const destination =
+    scene &&
+    requested &&
+    Number.isFinite(requested.x) &&
+    Number.isFinite(requested.y) &&
+    requested.x >= 0 &&
+    requested.x <= scene.width &&
+    requested.y >= 0 &&
+    requested.y <= scene.height &&
+    movementPoint(requested, scene, grid, snap);
+  const canMove = mode === 'move' && !preview && !mapBlocked && !dragPreview;
+  const changedDestination =
+    moveToken && destination && (destination.x !== moveToken.x || destination.y !== moveToken.y);
+  const distanceLabel = (from: Point, to: Point) =>
+    scene
+      ? `${distance(from, to, scene.units_per_pixel).toFixed(2)} ${scene.unit} · Euclidean${scene.calibrated ? '' : ' · estimate'}`
+      : '';
+  function closeMovePanel() {
+    if (movePanel.current) movePanel.current.open = false;
+    setMoveDraft(undefined);
+    moveSummary.current?.focus();
+  }
+  async function confirmMove() {
+    if (!canMove || drag.current || !moveToken || staleMove || !destination || !changedDestination)
+      return;
+    moveSummary.current?.focus();
+    const confirmed = await edits.commit('tabletop_move', {
+      id: moveToken.id,
+      revision: moveToken.revision,
+      ...destination,
+    });
+    if (confirmed) setMoveDraft((current) => (current === draft ? undefined : current));
+  }
   function beginDrag(anchor: Token) {
     const tokens = selectedIds.has(anchor.id)
       ? renderedTokens.filter((t) => selectedIds.has(t.id) && controlsToken(t))
@@ -636,6 +684,7 @@ function TabletopScene({
           marqueeStart.current = null;
           setMarquee(null);
           setSelected([]);
+          setMoveDraft(undefined);
           e.stopPropagation();
           return;
         }
@@ -681,30 +730,191 @@ function TabletopScene({
     >
       <div className="tabletop-controls" ref={controls}>
         <div className="canvas-tools" role="group" aria-label="Map controls" tabIndex={-1}>
-          <div className="canvas-tool-group" role="group" aria-label="Map interaction">
+          {gm && scene && (
+            <div className="canvas-tool-group">
+              <button
+                className={preview ? 'active' : undefined}
+                onClick={() => {
+                  if (onPreviewChange?.(!preview) === false) return;
+                  setMode('move');
+                  setSelected([]);
+                  setMoveDraft(undefined);
+                  if (playerPreview === undefined) setPreview(!preview);
+                }}
+              >
+                {preview ? 'Exit preview' : 'Player view'}
+              </button>
+            </div>
+          )}
+          <div className="canvas-tool-group" role="group" aria-label="Movement and measurement">
             <button aria-pressed={mode === 'move'} onClick={() => setMode('move')}>
-              ↖ Move
+              Move
             </button>
             <button aria-pressed={mode === 'measure'} onClick={() => setMode('measure')}>
-              ↔ Ruler
+              Ruler
             </button>
             {scene && (
-              <button
-                aria-pressed={snap && grid.enabled}
-                disabled={!grid.enabled}
-                onClick={() => setSnap(!snap)}
+              <details
+                className="map-help"
+                name="map-tool-panel"
+                ref={movePanel}
+                onToggle={(e) => setMovePanelOpen(e.currentTarget.open)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Escape' || !e.currentTarget.open) return;
+                  e.stopPropagation();
+                  closeMovePanel();
+                }}
               >
-                Snap to grid
-              </button>
+                <summary ref={moveSummary}>Move token</summary>
+                <div className="map-help-content token-move-panel">
+                  <button className="token-move-close" onClick={closeMovePanel}>
+                    Close move controls
+                  </button>
+                  {movableTokens.length ? (
+                    <form
+                      className="token-move-form"
+                      aria-label="Move an existing token"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void confirmMove();
+                      }}
+                    >
+                      <label>
+                        Token
+                        <select
+                          value={moveToken?.id ?? ''}
+                          onChange={(e) => {
+                            const token = movableTokens.find((t) => t.id === e.target.value);
+                            if (token) centerToken(token);
+                            else {
+                              setSelected([]);
+                              setMoveDraft(undefined);
+                            }
+                            setMode('move');
+                          }}
+                        >
+                          <option value="">Choose a token…</option>
+                          {movableTokens.map((token, index) => (
+                            <option key={token.id} value={token.id}>
+                              {token.label} · #{index + 1}
+                              {token.hidden ? ' · hidden' : ''}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      {moveToken && (
+                        <>
+                          <p className="muted">
+                            Enter map pixels. X increases to the right; Y increases downward.
+                          </p>
+                          <div className="token-move-coordinates">
+                            {(['x', 'y'] as const).map((axis) => (
+                              <label key={axis}>
+                                Destination {axis.toUpperCase()}
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={axis === 'x' ? scene.width : scene.height}
+                                  step="any"
+                                  required
+                                  value={draft?.[axis] ?? moveToken[axis]}
+                                  onChange={(e) => {
+                                    const value = e.target.value;
+                                    setMoveDraft({
+                                      scope,
+                                      id: moveToken.id,
+                                      revision: draft?.revision ?? moveToken.revision,
+                                      x: draft?.x ?? String(moveToken.x),
+                                      y: draft?.y ?? String(moveToken.y),
+                                      [axis]: value,
+                                    });
+                                  }}
+                                />
+                              </label>
+                            ))}
+                          </div>
+                          <p role="status">
+                            {staleMove
+                              ? 'Token changed. Reset the destination to use its latest position.'
+                              : destination
+                                ? `${snap && grid.enabled ? 'Snapped destination' : 'Destination'}: X ${Number(destination.x.toFixed(2))}, Y ${Number(destination.y.toFixed(2))} · ${distanceLabel(moveToken, destination)}`
+                                : draft
+                                  ? 'Enter coordinates inside the map.'
+                                  : `Current position: X ${moveToken.x}, Y ${moveToken.y}`}
+                          </p>
+                          <div className="row">
+                            <button
+                              className="primary"
+                              type="submit"
+                              disabled={!canMove || staleMove || !changedDestination}
+                            >
+                              Confirm move
+                            </button>
+                            {draft && (
+                              <button type="button" onClick={() => setMoveDraft(undefined)}>
+                                Reset destination
+                              </button>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </form>
+                  ) : (
+                    <p>
+                      {preview
+                        ? 'Token moves are disabled in player preview.'
+                        : 'No visible tokens you control in this scene.'}
+                    </p>
+                  )}
+                </div>
+              </details>
             )}
           </div>
-          <div className="canvas-tool-group" role="group" aria-label="Map options">
-            <details className="map-help">
+          {scene && (
+            <div className="canvas-tool-group" role="group" aria-label="Find and fit">
+              {findable.length === 1 ? (
+                <button disabled={preview} onClick={() => centerToken(findable[0])}>
+                  Find my character
+                </button>
+              ) : (
+                <select
+                  aria-label="Find my character"
+                  value=""
+                  disabled={preview || !findable.length}
+                  onChange={(e) => {
+                    const token = findable.find((t) => t.id === e.target.value);
+                    if (token) centerToken(token);
+                  }}
+                >
+                  <option value="">Find my character…</option>
+                  {findable.map((t, i) => (
+                    <option key={t.id} value={t.id}>
+                      {t.label} · token {i + 1}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button onClick={() => fit(scene)}>Fit map</button>
+            </div>
+          )}
+          {scene && !preview && (
+            <div className="canvas-tool-group" role="group" aria-label="Map history">
+              <button
+                disabled={mapBlocked || !edits.entry}
+                onClick={() => void edits.undo()}
+                title="Ctrl/Cmd+Z. Last 20 moves/fog edits, within 24 hours, in this scene."
+              >
+                Undo{edits.entry ? `: ${edits.entry.description}` : ''}
+              </button>
+            </div>
+          )}
+          <div className="canvas-tool-group" role="group" aria-label="Map setup and help">
+            <details className="map-help" name="map-tool-panel">
               <summary>Map help &amp; shortcuts</summary>
               <div className="map-help-content">
                 <p>
-                  Fit map / Reset view shows the whole map. Find my character centers only your
-                  visible active-scene token; choose explicitly when there are several.
+                  Fit map shows the whole map. Find my character centers and selects your visible
+                  active-scene token; choose explicitly when there are several.
                 </p>
                 <p>
                   Right-drag empty map to pan, or hold Space and drag even over tokens. In Move
@@ -712,7 +922,9 @@ function TabletopScene({
                   token to move them together. Click empty map or press Esc to clear the selection.
                 </p>
                 <p>
-                  Right-click a token to open its actions, or use the Token quick actions picker.
+                  Use Move token to choose a controlled token, enter a destination and confirm. Use
+                  Undo to reverse the last eligible move. Right-click a token or use the Token quick
+                  actions picker to open its sheet and rolls.
                 </p>
                 <p>
                   Scroll to zoom around the pointer; +/− buttons zoom around the viewport center.
@@ -728,6 +940,13 @@ function TabletopScene({
                   Ctrl/Cmd+Z undoes eligible map edits outside text inputs. Your view is remembered
                   only in this browser per user/game/scene; Reset view recovers an awkward view.
                 </p>
+                <details>
+                  <summary>Undo limits</summary>
+                  Last 20 committed token moves and fog edits per user/game, for 24 hours. Only this
+                  scene is shown. Later changes or lost permission can block undo. Grid, scale,
+                  visibility, size, control, creation and deletion are not undoable. Undo cannot
+                  erase information players already saw.
+                </details>
                 {scene && (
                   <p className="small muted">
                     Distance: Euclidean ·{' '}
@@ -738,8 +957,8 @@ function TabletopScene({
                 )}
               </div>
             </details>
-            <details className="map-help">
-              <summary>{gm ? 'Scene tools' : 'Placement'}</summary>
+            <details className="map-help" name="map-tool-panel" data-scene-tools>
+              <summary>{gm ? 'Scene tools' : 'Grid & placement'}</summary>
               <div className="map-help-content stack">
                 {!findable.length && (
                   <span className="small muted">
@@ -749,6 +968,9 @@ function TabletopScene({
                 )}
                 {scene && (
                   <>
+                    <p className="small muted">
+                      Linked tokens share the actor’s sheet, HP, and resources.
+                    </p>
                     <select
                       aria-label="Place character"
                       value={placingActor}
@@ -785,13 +1007,15 @@ function TabletopScene({
                     )}
                   </>
                 )}
-                <button
-                  disabled={mapBlocked || !edits.entry}
-                  onClick={() => void edits.undo()}
-                  title="Ctrl/Cmd+Z. Last 20 moves/fog edits, within 24 hours, in this scene."
-                >
-                  Undo{edits.entry ? `: ${edits.entry.description}` : ''}
-                </button>
+                {scene && (
+                  <button
+                    aria-pressed={snap && grid.enabled}
+                    disabled={!grid.enabled}
+                    onClick={() => setSnap(!snap)}
+                  >
+                    Snap to grid
+                  </button>
+                )}
                 {gm && (
                   <>
                     {scene && (
@@ -803,33 +1027,25 @@ function TabletopScene({
                       </button>
                     )}
                     <button
+                      disabled={preview}
                       className={mode === 'calibrate' ? 'active' : ''}
                       onClick={() => setMode('calibrate')}
                     >
                       ⊹ Calibrate
                     </button>
                     <button
+                      disabled={preview}
                       className={mode === 'reveal' ? 'active' : ''}
                       onClick={() => setMode('reveal')}
                     >
                       ◉ Reveal
                     </button>
                     <button
+                      disabled={preview}
                       className={mode === 'conceal' ? 'active' : ''}
                       onClick={() => setMode('conceal')}
                     >
                       ◌ Conceal
-                    </button>
-                    <button
-                      className={preview ? 'active' : ''}
-                      onClick={() => {
-                        if (onPreviewChange?.(!preview) === false) return;
-                        setMode('move');
-                        setSelected([]);
-                        setPreview(!preview);
-                      }}
-                    >
-                      Player view
                     </button>
                   </>
                 )}
@@ -876,25 +1092,29 @@ function TabletopScene({
             · Esc to cancel
           </div>
         )}
-        {!snapshot.preparedSceneId && (
-          <TacticalTemplateTools tools={tactical} selectOrigin={() => setMode('template')} />
+        {scene && (
+          <div className="tabletop-scene-actions" role="group" aria-label="Point out map locations">
+            {!snapshot.preparedSceneId && (
+              <TacticalTemplateTools tools={tactical} selectOrigin={() => setMode('template')} />
+            )}
+            {attention && (
+              <SharedAttention
+                attention={attention}
+                snapshot={snapshot}
+                scene={scene}
+                preview={preview}
+                selectMode={setMode}
+                center={(point) =>
+                  setPosition({
+                    x: dimensions.width / 2 - point.x * scale,
+                    y: dimensions.height / 2 - point.y * scale,
+                  })
+                }
+              />
+            )}
+          </div>
         )}
-        {attention && scene && (
-          <SharedAttention
-            attention={attention}
-            snapshot={snapshot}
-            scene={scene}
-            preview={preview}
-            selectMode={setMode}
-            center={(point) =>
-              setPosition({
-                x: dimensions.width / 2 - point.x * scale,
-                y: dimensions.height / 2 - point.y * scale,
-              })
-            }
-          />
-        )}
-        <div className="tabletop-undo-status" role="status">
+        <div className="tabletop-undo-status" role="status" hidden={preview}>
           {placement.message}
           {setupMessage && <p>{setupMessage}</p>}
           {placement.uncertain && (
@@ -913,30 +1133,15 @@ function TabletopScene({
           {gridEdits.message}
           {gridEdits.uncertain && (
             <>
-              <button disabled={preview} onClick={() => void gridEdits.retry()}>
-                Retry grid change
-              </button>
+              <button onClick={() => void gridEdits.retry()}>Retry grid change</button>
               <button onClick={gridEdits.dismiss}>Dismiss grid attempt</button>
             </>
           )}
-          <details>
-            <summary>Undo limits</summary>
-            Last 20 committed token moves and fog edits per user/game, for 24 hours. Only this scene
-            is shown. Later changes or lost permission can block undo. Grid, scale, visibility,
-            size, control, creation and deletion are not undoable. Undo cannot erase information
-            players already saw.
-          </details>
         </div>
       </div>
       {!scene ? (
-        <div className="canvas-empty">
-          <span className="constellation">◇</span>
-          <h2>The world is yours to create.</h2>
-          <p>
-            {gm
-              ? 'Upload a map in Scenes to begin your adventure.'
-              : 'Your GM is preparing the next scene.'}
-          </p>
+        <div className="canvas-empty tabletop-first-session">
+          {emptyTable ?? <p>{gm ? 'Add a scene to start.' : 'Your GM is preparing the map.'}</p>}
         </div>
       ) : (
         <>
@@ -1086,9 +1291,7 @@ function TabletopScene({
                         if (e.evt.button === 0) pointerGesture.current = true;
                       }
                     }}
-                    distanceLabel={(from, to) =>
-                      `${distance(from, to, scene.units_per_pixel).toFixed(2)} ${scene.unit} · Euclidean${scene.calibrated ? '' : ' · estimate'}`
-                    }
+                    distanceLabel={distanceLabel}
                     select={() => {
                       if (!preview && !spacePan && mode === 'move' && !selectedIds.has(token.id))
                         setSelected([token.id]);
@@ -1100,6 +1303,28 @@ function TabletopScene({
                   />
                 );
               })}
+              {movePanelOpen &&
+                moveToken &&
+                destination &&
+                changedDestination &&
+                !staleMove &&
+                canMove && (
+                  <Group listening={false}>
+                    <Line
+                      points={[moveToken.x, moveToken.y, destination.x, destination.y]}
+                      stroke="#a9d9f5"
+                      dash={[5 / scale, 4 / scale]}
+                      strokeWidth={2 / scale}
+                    />
+                    <Circle
+                      {...destination}
+                      radius={moveToken.size / 2}
+                      stroke="#a9d9f5"
+                      dash={[5 / scale, 4 / scale]}
+                      strokeWidth={2 / scale}
+                    />
+                  </Group>
+                )}
               {marquee && (
                 <Rect
                   {...selectionRect(marquee.from, marquee.to)}
@@ -1158,26 +1383,6 @@ function TabletopScene({
               {scene.name}
             </span>
             <div className="canvas-tool-group canvas-view" role="group" aria-label="Map view">
-              {findable.length === 1 ? (
-                <button disabled={preview} onClick={() => centerToken(findable[0].id)}>
-                  Find my character
-                </button>
-              ) : (
-                <select
-                  aria-label="Find my character"
-                  value=""
-                  disabled={preview || !findable.length}
-                  onChange={(e) => centerToken(e.target.value)}
-                >
-                  <option value="">Find my character…</option>
-                  {findable.map((t, i) => (
-                    <option key={t.id} value={t.id}>
-                      {t.label} · token {i + 1}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <button onClick={() => fit(scene)}>Fit map</button>
               <button
                 aria-label="Zoom out"
                 onClick={() =>

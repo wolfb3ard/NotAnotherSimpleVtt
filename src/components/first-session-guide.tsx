@@ -8,7 +8,7 @@ export function FirstSessionGuide({
   onGo,
 }: {
   snapshot: Snapshot;
-  onGo: (action: GuideStep['action']) => void;
+  onGo: (step: GuideStep) => void;
 }) {
   const key = `vtt-guide:${snapshot.userId}:${snapshot.game.id}:${snapshot.role}`;
   const [dismissed, setDismissed] = useState<string>();
@@ -53,7 +53,7 @@ export function FirstSessionGuide({
         {steps.map((s) => (
           <li key={s.id}>
             <span aria-label={s.done ? 'Complete' : 'Not yet complete'}>{s.done ? '✓' : '○'}</span>{' '}
-            <button onClick={() => onGo(s.action)}>{s.label}</button>
+            {s.done ? s.label : <button onClick={() => onGo(s)}>{s.label}</button>}
           </li>
         ))}
       </ol>
