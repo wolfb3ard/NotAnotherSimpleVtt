@@ -791,11 +791,14 @@ test('GM and eight players share a persistent scene, sheets, fog, and permission
     await gm.page.getByLabel('Grid origin X', { exact: true }).fill('10');
     await gm.page.getByLabel('Grid origin Y', { exact: true }).fill('20');
     await gm.page.getByRole('button', { name: 'Apply grid', exact: true }).click();
+    const placementTools = player.page.getByText('Grid & placement', { exact: true });
+    await placementTools.click();
     const snap = player.page.getByRole('button', { name: 'Snap to grid', exact: true });
     await expect(snap).toBeEnabled();
     const wasSnapping = await snap.getAttribute('aria-pressed');
     await snap.click();
     await expect(snap).toHaveAttribute('aria-pressed', wasSnapping === 'true' ? 'false' : 'true');
+    await placementTools.click();
     const gridState = await (await player.page.request.get(`/api/games/${gameId}`)).json();
     expect(
       gridState.scenes.find((s: { id: string }) => s.id === gridState.game.active_scene_id).grid,
@@ -804,7 +807,9 @@ test('GM and eight players share a persistent scene, sheets, fog, and permission
       player.page.getByRole('button', { name: 'Grid settings', exact: true }),
     ).toHaveCount(0);
     await player.page.getByText('Map help & shortcuts', { exact: true }).click();
-    await expect(player.page.locator('.map-help-content')).toContainText('Euclidean');
+    await expect(player.page.locator('details[open] > .map-help-content')).toContainText(
+      'Euclidean',
+    );
     await player.page.getByText('Map help & shortcuts', { exact: true }).click();
     await player.page.getByRole('button', { name: 'Find my character', exact: true }).click();
     await player.page.getByRole('button', { name: 'Zoom in', exact: true }).click();
@@ -814,7 +819,7 @@ test('GM and eight players share a persistent scene, sheets, fog, and permission
     await player.page.reload();
     expect(await player.page.evaluate((key) => localStorage.getItem(key), cameraKey)).toBe(camera);
     await expect(player.page.locator('.canvas-bottom')).toContainText('120%');
-    await player.page.getByRole('button', { name: 'Fit map / Reset view', exact: true }).click();
+    await player.page.getByRole('button', { name: 'Fit map', exact: true }).click();
     // Epic 10: ephemeral pointing, explicit camera consent, tabs and offline/rejoin.
     await gm.page.getByRole('button', { name: 'Scenes', exact: true }).click();
     await gm.page.getByRole('button', { name: 'Reveal entire scene', exact: true }).click();
