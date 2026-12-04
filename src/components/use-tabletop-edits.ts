@@ -28,7 +28,12 @@ export function isUndoShortcut(event: KeyboardEvent) {
 }
 
 /** Confirmed server history only; persist uncertain attempts for exact retries. */
-export function useTabletopEdits(scope: string, sceneId: string | undefined, run: Run) {
+export function useTabletopEdits(
+  scope: string,
+  sceneId: string | undefined,
+  run: Run,
+  allowUndoShortcut = true,
+) {
   const [state, setState] = useState<State>({ scope: '', history: [], message: '' });
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
@@ -156,6 +161,7 @@ export function useTabletopEdits(scope: string, sceneId: string | undefined, run
     });
   }
   useEffect(() => {
+    if (!allowUndoShortcut) return;
     function keydown(event: KeyboardEvent) {
       if (!event.defaultPrevented && isUndoShortcut(event) && !blocked && state.history.length) {
         event.preventDefault();

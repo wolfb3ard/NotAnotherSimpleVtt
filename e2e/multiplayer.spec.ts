@@ -271,7 +271,7 @@ test('GM and eight players share a persistent scene, sheets, fog, and permission
         await expect(spectator.page.locator('.connection')).toContainText('Live channel connected');
       }),
     );
-    await player.page.getByRole('button', { name: 'Create character' }).click();
+    await player.page.getByRole('button', { name: 'Create my character', exact: true }).click();
     await player.page.getByLabel('Name', { exact: true }).fill('Aria');
     await player.page.getByRole('button', { name: 'Create actor', exact: true }).click();
     const ariaSheet = player.page.getByRole('dialog', { name: 'Aria', exact: true });
@@ -283,7 +283,7 @@ test('GM and eight players share a persistent scene, sheets, fog, and permission
     await expect(
       player.page.getByRole('button', { name: 'Save sheet', exact: true }),
     ).toBeDisabled();
-    await gm.page.getByRole('button', { name: 'Scenes', exact: true }).click();
+    await gm.page.getByRole('button', { name: 'Add a map', exact: true }).click();
     await gm.page.getByLabel('Scene name').fill('Forest');
     const image = await sharp({
       create: { width: 600, height: 400, channels: 3, background: '#468b50' },
@@ -294,20 +294,37 @@ test('GM and eight players share a persistent scene, sheets, fog, and permission
       .getByLabel('Background image')
       .setInputFiles({ name: 'forest.png', mimeType: 'image/png', buffer: image });
     await gm.page.getByRole('button', { name: 'Create scene', exact: true }).click();
-    await expect(gm.page.getByText('Preparing Forest privately.')).toBeVisible();
+    await expect(gm.page.getByText(/Preparing Forest privately/)).toBeVisible();
     const draftId = (await (await gm.page.request.get(`/api/games/${gameId}`)).json()).scenes[0].id;
     const duringPrep = await (
       await player.page.request.get(`/api/games/${gameId}?prepare=${draftId}`)
     ).json();
     expect(duringPrep.scenes).toEqual([]);
     expect((await player.page.request.get(`/api/images/${draftId}?scene=1`)).status()).toBe(404);
-    await gm.page.getByRole('button', { name: 'Show to players', exact: true }).click();
-    await expect(gm.page.getByRole('button', { name: 'Live', exact: true })).toBeVisible();
+    await gm.page.getByRole('button', { name: 'Player view', exact: true }).click();
+    await expect(gm.page.getByText('Player preview: Forest', { exact: false })).toBeVisible();
+    await expect(gm.page.getByRole('button', { name: 'Review and publish' })).toHaveCount(0);
+    await gm.page.getByRole('button', { name: 'Exit preview', exact: true }).click();
+    await gm.page.getByRole('button', { name: 'Review and publish' }).click();
+    const publishReview = gm.page.getByRole('form', { name: 'Publish review' });
+    await expect(publishReview.getByRole('heading', { name: 'Publish Forest?' })).toBeVisible();
+    await expect(
+      publishReview.getByText('No character tokens will be moved or added.'),
+    ).toBeVisible();
+    expect((await (await player.page.request.get(`/api/games/${gameId}`)).json()).scenes).toEqual(
+      [],
+    );
+    await publishReview.getByRole('button', { name: 'Publish scene' }).click();
+    await expect(gm.page.getByText(/Live scene: Forest/)).toBeVisible();
+    await gm.page.getByRole('button', { name: 'Grid, fog, spawn & placement' }).click();
     await gm.page.getByRole('button', { name: 'Set party spawn', exact: true }).click();
     await gm.page.getByLabel('Placement X', { exact: true }).fill('100');
     await gm.page.getByLabel('Placement Y', { exact: true }).fill('100');
     await gm.page.getByRole('button', { name: 'Confirm position', exact: true }).click();
     await expect(gm.page.getByText('Party spawn saved.', { exact: false })).toBeVisible();
+    gm.page.once('dialog', (dialog) => dialog.dismiss());
+    await gm.page.getByRole('button', { name: 'Reveal entire scene' }).click();
+    gm.page.once('dialog', (dialog) => dialog.accept());
     await gm.page.getByRole('button', { name: 'Reveal entire scene' }).click();
     await player.page.getByRole('button', { name: 'Close character sheet', exact: true }).click();
     const card = player.page.getByRole('button', {
@@ -822,6 +839,7 @@ test('GM and eight players share a persistent scene, sheets, fog, and permission
     await player.page.getByRole('button', { name: 'Fit map', exact: true }).click();
     // Epic 10: ephemeral pointing, explicit camera consent, tabs and offline/rejoin.
     await gm.page.getByRole('button', { name: 'Scenes', exact: true }).click();
+    gm.page.once('dialog', (dialog) => dialog.accept());
     await gm.page.getByRole('button', { name: 'Reveal entire scene', exact: true }).click();
     await gm.page.getByText('Attention coordinates & policy', { exact: true }).click();
     await gm.page.getByLabel('Attention X', { exact: true }).fill('100');

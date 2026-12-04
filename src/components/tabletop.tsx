@@ -257,6 +257,8 @@ function TabletopScene({
   closeQuickActions,
   openTokenSheet,
   onPreviewChange,
+  playerPreview,
+  emptyTable,
   children,
   attention,
   focusTokenRef,
@@ -268,6 +270,8 @@ function TabletopScene({
   closeQuickActions?: () => void;
   openTokenSheet?: (actorId: string) => void;
   onPreviewChange?: (preview: boolean) => boolean;
+  playerPreview?: boolean;
+  emptyTable?: React.ReactNode;
   children?: React.ReactNode;
   attention?: RoomAttention;
   focusTokenRef?: React.Ref<(tokenId: string) => void>;
@@ -277,7 +281,8 @@ function TabletopScene({
   const stage = useRef<Konva.Stage>(null);
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
   const [mode, setMode] = useState<Mode>('move');
-  const [preview, setPreview] = useState(false);
+  const [localPreview, setPreview] = useState(false);
+  const preview = playerPreview ?? localPreview;
   const [start, setStart] = useState<Point | null>(null);
   const [end, setEnd] = useState<Point | null>(null);
   const [drawing, setDrawing] = useState(false);
@@ -725,6 +730,22 @@ function TabletopScene({
     >
       <div className="tabletop-controls" ref={controls}>
         <div className="canvas-tools" role="group" aria-label="Map controls" tabIndex={-1}>
+          {gm && scene && (
+            <div className="canvas-tool-group">
+              <button
+                className={preview ? 'active' : undefined}
+                onClick={() => {
+                  if (onPreviewChange?.(!preview) === false) return;
+                  setMode('move');
+                  setSelected([]);
+                  setMoveDraft(undefined);
+                  if (playerPreview === undefined) setPreview(!preview);
+                }}
+              >
+                {preview ? 'Exit preview' : 'Player view'}
+              </button>
+            </div>
+          )}
           <div className="canvas-tool-group" role="group" aria-label="Movement and measurement">
             <button aria-pressed={mode === 'move'} onClick={() => setMode('move')}>
               Move
@@ -876,7 +897,7 @@ function TabletopScene({
               <button onClick={() => fit(scene)}>Fit map</button>
             </div>
           )}
-          {scene && (
+          {scene && !preview && (
             <div className="canvas-tool-group" role="group" aria-label="Map history">
               <button
                 disabled={mapBlocked || !edits.entry}
@@ -936,7 +957,7 @@ function TabletopScene({
                 )}
               </div>
             </details>
-            <details className="map-help" name="map-tool-panel">
+            <details className="map-help" name="map-tool-panel" data-scene-tools>
               <summary>{gm ? 'Scene tools' : 'Grid & placement'}</summary>
               <div className="map-help-content stack">
                 {!findable.length && (
@@ -947,6 +968,9 @@ function TabletopScene({
                 )}
                 {scene && (
                   <>
+                    <p className="small muted">
+                      Linked tokens share the actor’s sheet, HP, and resources.
+                    </p>
                     <select
                       aria-label="Place character"
                       value={placingActor}
@@ -1003,34 +1027,25 @@ function TabletopScene({
                       </button>
                     )}
                     <button
+                      disabled={preview}
                       className={mode === 'calibrate' ? 'active' : ''}
                       onClick={() => setMode('calibrate')}
                     >
                       ⊹ Calibrate
                     </button>
                     <button
+                      disabled={preview}
                       className={mode === 'reveal' ? 'active' : ''}
                       onClick={() => setMode('reveal')}
                     >
                       ◉ Reveal
                     </button>
                     <button
+                      disabled={preview}
                       className={mode === 'conceal' ? 'active' : ''}
                       onClick={() => setMode('conceal')}
                     >
                       ◌ Conceal
-                    </button>
-                    <button
-                      className={preview ? 'active' : ''}
-                      onClick={() => {
-                        if (onPreviewChange?.(!preview) === false) return;
-                        setMode('move');
-                        setSelected([]);
-                        setMoveDraft(undefined);
-                        setPreview(!preview);
-                      }}
-                    >
-                      Player view
                     </button>
                   </>
                 )}
@@ -1099,7 +1114,7 @@ function TabletopScene({
             )}
           </div>
         )}
-        <div className="tabletop-undo-status" role="status">
+        <div className="tabletop-undo-status" role="status" hidden={preview}>
           {placement.message}
           {setupMessage && <p>{setupMessage}</p>}
           {placement.uncertain && (
@@ -1118,23 +1133,15 @@ function TabletopScene({
           {gridEdits.message}
           {gridEdits.uncertain && (
             <>
-              <button disabled={preview} onClick={() => void gridEdits.retry()}>
-                Retry grid change
-              </button>
+              <button onClick={() => void gridEdits.retry()}>Retry grid change</button>
               <button onClick={gridEdits.dismiss}>Dismiss grid attempt</button>
             </>
           )}
         </div>
       </div>
       {!scene ? (
-        <div className="canvas-empty">
-          <span className="constellation">◇</span>
-          <h2>The world is yours to create.</h2>
-          <p>
-            {gm
-              ? 'Upload a map in Scenes to begin your adventure.'
-              : 'Your GM is preparing the next scene.'}
-          </p>
+        <div className="canvas-empty tabletop-first-session">
+          {emptyTable ?? <p>{gm ? 'Add a scene to start.' : 'Your GM is preparing the map.'}</p>}
         </div>
       ) : (
         <>

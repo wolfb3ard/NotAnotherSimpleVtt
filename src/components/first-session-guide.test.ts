@@ -50,7 +50,7 @@ it('dismisses/resumes across interrupted visits, isolates users/games/roles, and
       .find((b) => b.textContent?.startsWith('Create a character'))!
       .click(),
   );
-  expect(onGo).toHaveBeenCalledWith('party');
+  expect(onGo).toHaveBeenCalledWith(expect.objectContaining({ id: 'character', action: 'party' }));
   await act(async () =>
     [...container.querySelectorAll('button')]
       .find((b) => b.textContent === 'Dismiss guide')!

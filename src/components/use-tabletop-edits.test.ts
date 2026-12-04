@@ -15,15 +15,15 @@ async function setup() {
   const run =
     vi.fn<(command: Command, payload: unknown) => Promise<Record<string, string> | undefined>>();
   run.mockResolvedValue(response([]));
-  function Harness({ scene }: { scene: string }) {
-    edits = useTabletopEdits(`user:game:${scene}`, scene, run);
+  function Harness({ scene, allowUndoShortcut }: { scene: string; allowUndoShortcut: boolean }) {
+    edits = useTabletopEdits(`user:game:${scene}`, scene, run, allowUndoShortcut);
     return createElement('div', null, edits.message);
   }
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
-  const render = async (scene = 'scene') => {
-    await act(async () => root.render(createElement(Harness, { scene })));
+  const render = async (scene = 'scene', allowUndoShortcut = true) => {
+    await act(async () => root.render(createElement(Harness, { scene, allowUndoShortcut })));
   };
   await render();
   return { run, render };
@@ -59,6 +59,27 @@ it('adds only confirmed commits and blocks rapid overlapping operations', async 
   expect(edits.entry).toEqual(entry);
   expect(edits.blocked).toBe(false);
   expect(container.textContent).toMatch(/confirmed/);
+});
+it('does not undo map edits from the keyboard while in player preview', async () => {
+  const { run, render } = await setup();
+  run.mockResolvedValueOnce(response());
+  await act(async () => {
+    await edits.commit('tabletop_move', { id: 'token' });
+  });
+  const pressUndo = () =>
+    act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }));
+    });
+  await render('scene', false);
+  await pressUndo();
+  expect(run.mock.calls.some(([command]) => command === 'tabletop_undo')).toBe(false);
+
+  await render();
+  await pressUndo();
+  expect(run).toHaveBeenLastCalledWith('tabletop_undo', {
+    scene_id: 'scene',
+    operation_id: entry.id,
+  });
 });
 it('retains an unconfirmed operation across reload and retries the identical request', async () => {
   const { run, render } = await setup();

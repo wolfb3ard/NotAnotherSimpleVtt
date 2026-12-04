@@ -10,6 +10,7 @@ test('a signed-out invitation opens app sign-in and retains the invitation', asy
   expect(destination.origin).toBe('http://localhost:3000');
   expect(destination.pathname).toBe('/login');
   expect(destination.searchParams.get('next')).toBe(invite);
+  await expect(page.getByRole('heading', { name: 'Sign in to join your party' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Continue with Discord' })).toHaveCount(0);
 });

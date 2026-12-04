@@ -10,24 +10,28 @@ export default async function Invite({ params }: { params: Promise<{ token: stri
     return (
       <main className="setup">
         <h1>Invalid invitation</h1>
-        <Link href="/">Back to games</Link>
+        <p>
+          Check that you opened the full link. If it still doesn’t work, ask your GM for a new one.
+        </p>
+        <Link href="/">Back to your games</Link>
       </main>
     );
-  if (!configured()) redirect('/login');
+  const loginUrl = `/login?next=${encodeURIComponent(`/invite/${token}`)}`;
+  if (!configured()) redirect(loginUrl);
   const db = await supabaseServer();
   const {
     data: { user },
   } = await db.auth.getUser();
-  if (!user) redirect(`/login?next=${encodeURIComponent(`/invite/${token}`)}`);
+  if (!user) redirect(loginUrl);
   return (
     <main className="setup">
       <Link className="brand" href="/">
         ◈ Not Another Simple Vtt
       </Link>
-      <h1>A seat awaits you.</h1>
+      <h1>Join your party</h1>
+      <p className="muted">Choose the name other players will see at the table.</p>
       <section className="card">
-        <h2>Join your party</h2>
-        <ActionForm action={acceptInvite} label="Accept invitation →">
+        <ActionForm action={acceptInvite} label="Accept invitation">
           <input type="hidden" name="token" value={token} />
           <label>
             Your display name

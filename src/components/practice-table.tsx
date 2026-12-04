@@ -17,7 +17,7 @@ const tiles = [
 const rowan = 5;
 
 // This sandbox accepts no campaign data, storage, or command writer.
-function PracticeScene({ role, onClose }: { role: Role; onClose: () => void }) {
+export function PracticeScene({ role, onClose }: { role: Role; onClose: () => void }) {
   const title = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);

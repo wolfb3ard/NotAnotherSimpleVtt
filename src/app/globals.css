@@ -825,13 +825,17 @@ button.encounter-focus {
 .scene-card {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
   border: 1px solid var(--line);
   padding: 14px;
   border-radius: 8px;
 }
 .scene-card > div {
   display: flex;
+  flex: 1 1 7rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
   flex-direction: column;
   gap: 6px;
 }
@@ -1218,15 +1222,26 @@ summary {
   padding: 30px;
 }
 .canvas-empty h2 {
-  color: #cdd4c9;
+  color: var(--text);
   font-size: 26px;
 }
-.constellation {
-  font-size: 120px;
-  line-height: 1;
-  color: #acaa8660;
-  font-weight: 400;
-  margin-bottom: 10px;
+.tabletop:has(.tabletop-first-session) .tabletop-controls,
+.tabletop:has(.tabletop-first-session) .canvas-hint {
+  display: none;
+}
+.tabletop-first-session {
+  justify-content: safe center;
+  overflow: auto;
+  padding: clamp(16px, 4cqw, 32px);
+}
+.tabletop-first-session p {
+  max-width: 48ch;
+}
+.first-session-actions {
+  justify-content: center;
+}
+.room-panel-exit-preview {
+  display: none;
 }
 .canvas-hint {
   position: absolute;
@@ -1326,6 +1341,9 @@ summary {
   }
 }
 @media (max-width: 52rem) {
+  .room-panel-exit-preview {
+    display: inline-flex;
+  }
   .room-body {
     display: grid;
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);

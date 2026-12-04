@@ -105,7 +105,11 @@ export async function acceptInvite(form: FormData) {
         .parse(form.get('token')),
       p_display_name: z.string().trim().min(1).max(80).parse(form.get('display_name')),
     });
-    if (error) throw new Error(error.message);
+    if (error?.message === 'Invitation is invalid, expired, or revoked')
+      return {
+        error: 'This invitation is invalid, expired, or revoked. Ask your GM for a new link.',
+      };
+    if (error) return { error: 'Could not join the table. Try again from your invitation link.' };
     gameId = data;
   } catch (error) {
     return { error: message(error) };
